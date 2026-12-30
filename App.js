@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  Image,
   Platform,
   Linking,
   Pressable,
@@ -23,14 +22,20 @@ import {
 } from './src/lib/engine';
 
 import { Frontispiece, Lineages, Navigation } from './src/ui/Pavilion';
-import { Frost, glass, Icon, murals, serif } from './src/ui/art';
+import { Frost, glass, Icon, serif } from './src/ui/art';
+import { Backdrop, ChapterHeader, Kicker, MuralHeader } from './src/ui/Mural';
+import { PaintingProvider } from './src/ui/Gallery';
+import { sceneFor } from './src/ui/scenes';
+import { BackToTop, ChapterRule, Colophon } from './src/ui/Ornaments';
 import { Shelf } from './src/ui/Library';
 import { sourceKind } from './src/lib/library';
 
 const fontStacks = {
   serif,
   sans:
-    Platform.OS === 'web' ? 'PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans SC, sans-serif' : undefined,
+    Platform.OS === 'web'
+      ? 'PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans SC, sans-serif'
+      : undefined,
 };
 
 const siteLinks = {
@@ -125,11 +130,7 @@ const watchMasterNames = {
   tu: '凃晋文',
 };
 
-const masterVisuals = {
-  zhang: { accent: '#efab91', image: murals.lotus, artTitle: '飞天献莲' },
-  liu: { accent: '#9eddd2', image: murals.pipa, artTitle: '飞天奏乐' },
-  tu: { accent: '#eac584', image: murals.lotus, artTitle: '飞天献莲' },
-};
+const accents = { zhang: '#ffc3a2', liu: '#b7f6eb', tu: '#ffda98' };
 
 function normalizePath(path) {
   if (!path) {
@@ -145,7 +146,8 @@ function normalizePath(path) {
 }
 
 const web = Platform.OS === 'web' && typeof window !== 'undefined';
-const base = web && /^\/guoyi-master-study(?:\/|$)/.test(window.location.pathname) ? '/guoyi-master-study' : '';
+const base =
+  web && /^\/guoyi-master-study(?:\/|$)/.test(window.location.pathname) ? '/guoyi-master-study' : '';
 const getInitialPath = () => (web ? normalizePath(window.location.pathname.slice(base.length)) : '/');
 
 function useSiteRouter() {
@@ -175,9 +177,16 @@ function useSiteRouter() {
 
   useLayoutEffect(() => {
     if (web) {
-      const titles = { '/masters': '三家学脉', '/study': '研习入口', '/method': '研究方法', '/library': '文献阁' };
+      const titles = {
+        '/masters': '三家学脉',
+        '/study': '研习入口',
+        '/method': '研究方法',
+        '/library': '文献阁',
+      };
       const title =
-        titles[path] || masters[getMasterIdFromPath(path)]?.name || (path === '/' ? '脑病学脉研习' : '未找到页面');
+        titles[path] ||
+        masters[getMasterIdFromPath(path)]?.name ||
+        (path === '/' ? '脑病学脉研习' : '未找到页面');
       document.title = title + '｜国医大师脑病学术传承馆';
     }
     top();
@@ -213,7 +222,9 @@ function buildResultCopy(master, best, selectedModule, answers) {
   const matchedSigns = best.signs.filter((item) => answers.signs.includes(item));
   const matchedConstitutions = best.constitutions.filter((item) => answers.constitutions.includes(item));
   const symptomText = matchedSigns.length ? matchedSigns.join('、') : '当前主症资料仍偏少';
-  const constitutionText = matchedConstitutions.length ? matchedConstitutions.join('、') : '当前证素资料仍待补充';
+  const constitutionText = matchedConstitutions.length
+    ? matchedConstitutions.join('、')
+    : '当前证素资料仍待补充';
 
   return {
     phaseLabel,
@@ -247,7 +258,9 @@ function buildResultCopy(master, best, selectedModule, answers) {
 }
 
 function buildFormulaMeaning(master, best, copy) {
-  const constitutions = copy.matchedConstitutions.length ? copy.matchedConstitutions.join('、') : '本虚与标实并见';
+  const constitutions = copy.matchedConstitutions.length
+    ? copy.matchedConstitutions.join('、')
+    : '本虚与标实并见';
   const signs = copy.matchedSigns.length ? copy.matchedSigns.join('、') : '当前病门的高频线索';
   return `此路以“${best.therapeutic}”为主轴，用来回应 ${constitutions} 与 ${signs} 所指向的病机组合，重点不在套用成方，而在把病机、治法与方义对应起来。`;
 }
@@ -268,7 +281,8 @@ function formatWatchDate(value) {
 function App() {
   const { width } = useWindowDimensions();
   const { path, navigate, scroll, top } = useSiteRouter();
-  const [showTop, setShowTop] = useState(false);
+  const progress = useRef(null);
+  useLayoutEffect(() => progress.current?.reset(), [path]);
   const detailMasterId = getMasterIdFromPath(path);
   const [studyMasterId, setStudyMasterId] = useState('zhang');
   const [answers, setAnswers] = useState(masterAnswerState('zhang'));
@@ -434,7 +448,10 @@ function App() {
         {isCase ? (
           <View style={styles.warningCard}>
             <Text style={styles.warningText}>以下为公开医案原案摘录，仅供文献学习，不对应当前真实个体。</Text>
-            <Pressable style={styles.secondaryButton} onPress={() => setFormulaExpanded((current) => !current)}>
+            <Pressable
+              style={styles.secondaryButton}
+              onPress={() => setFormulaExpanded((current) => !current)}
+            >
               <Text style={styles.secondaryButtonText}>{formulaExpanded ? '收起原案' : '展开原案摘录'}</Text>
             </Pressable>
           </View>
@@ -562,6 +579,7 @@ function App() {
           {options.map((option) => (
             <Pressable
               accessibilityRole="radio"
+              aria-checked={answers[currentStep.key] === option.id}
               accessibilityState={{ checked: answers[currentStep.key] === option.id }}
               key={option.id}
               style={[styles.optionCard, answers.module === option.id && styles.optionCardSelected]}
@@ -581,6 +599,7 @@ function App() {
           {selectedModule.phases.map((option) => (
             <Pressable
               accessibilityRole="radio"
+              aria-checked={answers[currentStep.key] === option.id}
               accessibilityState={{ checked: answers[currentStep.key] === option.id }}
               key={option.id}
               style={[styles.optionCard, answers.phase === option.id && styles.optionCardSelected]}
@@ -664,7 +683,9 @@ function App() {
       return (
         <View style={styles.primaryPanel}>
           <Text style={styles.panelEyebrow}>危候分流</Text>
-          <Text style={styles.primaryPanelTitle}>先行急重分流</Text>
+          <Text accessibilityRole="header" role="heading" aria-level={1} style={styles.primaryPanelTitle}>
+            先行急重分流
+          </Text>
           <Text style={styles.primaryPanelText}>
             当前输入出现脑病相关风险信号，应优先急诊评估，而非继续学习性分型。
           </Text>
@@ -681,19 +702,15 @@ function App() {
     const best = result.best;
     const alternative = result.alternative;
     const copy = buildResultCopy(studyMaster, best, selectedModule, answers);
-    const visual = masterVisuals[studyMasterId];
 
     return (
       <View style={styles.resultStack}>
-        <View style={styles.resultArtworkStack}>
-          <View style={styles.resultArtworkFrame}>
-            <Image accessible={false} source={visual.image} style={styles.resultArtwork} />
-          </View>
-          <Text style={styles.resultArtworkTitle}>
-            {studyMaster.name} · {visual.artTitle}
-          </Text>
-        </View>
-
+        <ChapterHeader
+          seal="结"
+          eyebrow={studyMaster.name + ' · 研习所得'}
+          title="学术路径"
+          description={studyMaster.doctrine}
+        />
         <View style={styles.primaryPanel}>
           <Text style={styles.panelEyebrow}>结论</Text>
           <Text style={styles.primaryPanelTitle}>{copy.heading}</Text>
@@ -730,7 +747,9 @@ function App() {
           <Text style={styles.panelEyebrow}>治法骨架</Text>
           <Text style={styles.secondaryPanelTitle}>治法与方义</Text>
           <Text style={styles.secondaryPanelText}>治法主轴：{best.therapeutic}</Text>
-          <Text style={styles.secondaryPanelText}>方义核心：{buildFormulaMeaning(studyMaster, best, copy)}</Text>
+          <Text style={styles.secondaryPanelText}>
+            方义核心：{buildFormulaMeaning(studyMaster, best, copy)}
+          </Text>
           <Text style={styles.secondaryPanelText}>学习提示：{copy.completeness}</Text>
         </View>
 
@@ -768,7 +787,8 @@ function App() {
     if (path === '/masters')
       return (
         <View style={styles.pageStack}>
-          <PageIntro
+          <ChapterHeader
+            seal="脉"
             eyebrow="三家学脉"
             title="同病异论，三家对读"
             description="选择一位医家，查阅学术主张、代表病门与资料出处。"
@@ -782,13 +802,12 @@ function App() {
           masterId={detailMasterId}
           isWide={isWide}
           isTablet={isTablet}
-          isMobile={isMobile}
           navigateToStudyWithMaster={navigateToStudyWithMaster}
           renderEvidenceCards={renderEvidenceCards}
         />
       );
     if (path === '/library') return <Shelf />;
-    if (path === '/method') return <MethodPage isWide={isWide} isMobile={isMobile} />;
+    if (path === '/method') return <MethodPage isWide={isWide} navigate={navigate} />;
     if (path !== '/study') return <NotFoundPage navigate={navigate} />;
     if (result)
       return (
@@ -815,6 +834,11 @@ function App() {
         stepIndex={stepIndex}
         answers={answers}
         errorText={errorText}
+        revisit={(step) => {
+          setStepIndex(step);
+          setErrorText('');
+          top();
+        }}
         goPrev={goPrev}
         goNext={goNext}
         renderStudyStep={renderStudyStep}
@@ -824,97 +848,58 @@ function App() {
 
   const nav = <Navigation current={path} navigate={navigate} mobile={compact} />;
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" />
-      <View style={styles.appShell}>
-        <Image
-          accessible={false}
-          pointerEvents="none"
-          source={path === '/study' ? murals.pipa : murals.lotus}
-          style={[StyleSheet.absoluteFill, { width: '100%', height: '100%', opacity: path === '/' ? 0.22 : 0.33 }]}
-        />
-        {!compact && nav}
-        <ScrollView
-          ref={scroll}
-          testID="page-scroll"
-          keyboardShouldPersistTaps="handled"
-          onScroll={(event) => setShowTop(event.nativeEvent.contentOffset.y > 540)}
-          scrollEventThrottle={80}
-          contentContainerStyle={[
-            styles.pageScroll,
-            isMobile && styles.pageScrollMobile,
-            compact && styles.dockSpace,
-          ]}
-        >
-          <View style={path === '/study' && styles.studyWidth}>{renderPage()}</View>
-          <SiteFooter navigate={navigate} openExternal={openExternal} />
-        </ScrollView>
-        {showTop && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="回到页首"
-            onPress={top}
-            style={[styles.backTop, { bottom: compact ? 94 : 30 }]}
+    <PaintingProvider scene={sceneFor(path, stepIndex, result?.type)}>
+      <SafeAreaView style={styles.safeArea}>
+        <StatusBar barStyle="light-content" />
+        <View style={styles.appShell}>
+          <Backdrop />
+          {!compact && nav}
+          <ScrollView
+            ref={scroll}
+            testID="page-scroll"
+            keyboardShouldPersistTaps="handled"
+            onScroll={(event) => progress.current?.update(event.nativeEvent)}
+            scrollEventThrottle={80}
+            contentContainerStyle={[
+              styles.pageScroll,
+              isMobile && styles.pageScrollMobile,
+              compact && styles.dockSpace,
+            ]}
           >
-            <Icon name="up" />
-          </Pressable>
-        )}
-        {compact && nav}
-      </View>
-    </SafeAreaView>
+            <View role={web ? 'main' : undefined} style={path === '/study' && styles.studyWidth}>
+              {renderPage()}
+            </View>
+            <SiteFooter navigate={navigate} openExternal={openExternal} />
+          </ScrollView>
+          <BackToTop ref={progress} compact={compact} top={top} />
+          {compact && nav}
+        </View>
+      </SafeAreaView>
+    </PaintingProvider>
   );
 }
 
-function MasterDetailPage({
-  masterId,
-  isWide,
-  isTablet,
-  isMobile,
-  navigateToStudyWithMaster,
-  renderEvidenceCards,
-}) {
+function MasterDetailPage({ masterId, isWide, isTablet, navigateToStudyWithMaster, renderEvidenceCards }) {
   const master = masters[masterId];
-  const visual = masterVisuals[masterId];
+  const accent = accents[masterId];
 
   return (
     <View style={styles.pageStack}>
-      <View style={[styles.masterHeroShell, isWide && styles.masterHeroShellWide]}>
-        <View style={[styles.heroPanel, styles.masterHeroCopyPanel]}>
-          <Text accessibilityRole="header" style={styles.heroTitle}>
-            {master.name}
-          </Text>
-          <Text style={styles.masterSubTitle}>{master.title}</Text>
-          <Text style={[styles.heroLead, styles.masterHeroLead]}>{master.doctrine}</Text>
-          {master.detailIntro.map((paragraph) => (
-            <Text key={paragraph} style={styles.heroCaption}>
-              {paragraph}
-            </Text>
-          ))}
-          <View style={styles.tagRow}>
-            {master.signatureTopics.map((topic) => (
-              <Tag key={topic} text={topic} accent={visual.accent} />
-            ))}
-          </View>
-          <View style={styles.heroButtonRow}>
-            <PrimaryButton text="进入研习" onPress={() => navigateToStudyWithMaster(masterId)} />
-          </View>
+      <ChapterHeader seal="脉" eyebrow={master.title} title={master.name} description={master.doctrine}>
+        <View style={styles.heroButtonRow}>
+          <PrimaryButton text="进入研习" onPress={() => navigateToStudyWithMaster(masterId)} />
         </View>
-
-        <View
-          style={[styles.secondaryPanel, styles.masterHeroArtPanel, isMobile && styles.masterHeroArtPanelMobile]}
-        >
-          <View style={styles.masterHeroArtworkFrame}>
-            <Image accessible={false} source={visual.image} style={styles.masterHeroArtwork} />
-          </View>
-          <Text style={styles.masterHeroArtworkTitle}>{visual.artTitle}</Text>
-          <Text style={styles.secondaryPanelText}>敦煌飞天意象 · 当代绘制</Text>
-        </View>
-      </View>
+      </ChapterHeader>
 
       <View style={[styles.scrollColumns, isWide && styles.scrollColumnsWide]}>
         <View style={styles.columnMain}>
           <SectionHeading title="学术主轴" />
           <View style={styles.secondaryPanel}>
+            {master.detailIntro.map((paragraph) => (
+              <Text key={paragraph} style={styles.secondaryPanelText}>
+                {paragraph}
+              </Text>
+            ))}
             {master.academicAxes.map((item) => (
               <Text key={item} style={styles.secondaryPanelText}>
                 • {item}
@@ -950,11 +935,11 @@ function MasterDetailPage({
         <View style={styles.columnSide}>
           <SectionHeading title="代表病门" />
           <View style={styles.secondaryPanel}>
-            {master.signatureTopics.map((item) => (
-              <Text key={item} style={styles.secondaryPanelText}>
-                • {item}
-              </Text>
-            ))}
+            <View style={styles.tagRow}>
+              {master.signatureTopics.map((item) => (
+                <Tag key={item} accent={accent} text={item} />
+              ))}
+            </View>
           </View>
 
           <SectionHeading title="可继续回看的公开资料" />
@@ -973,6 +958,7 @@ function StudyPage({
   stepIndex,
   answers,
   errorText,
+  revisit,
   goPrev,
   goNext,
   renderStudyStep,
@@ -982,13 +968,15 @@ function StudyPage({
 
   return (
     <View style={styles.pageStack}>
-      <View style={[styles.secondaryPanel, isMobile && styles.secondaryPanelMobile]}>
-        <Text style={styles.panelEyebrow}>选择学脉 · 切换将重新开始</Text>
+      <MuralHeader study>
+        <Kicker seal="习">选择学脉</Kicker>
+        <Text style={styles.masterHint}>切换医家将重新开始研习</Text>
         <View style={styles.masterSwitchRow}>
           {orderedMasterIds.map((id) => (
             <Pressable
               key={id}
               accessibilityRole="button"
+              aria-pressed={id === studyMasterId}
               accessibilityState={{ selected: id === studyMasterId }}
               style={[styles.masterSwitchCard, id === studyMasterId && styles.masterSwitchCardActive]}
               onPress={() => switchStudyMaster(id)}
@@ -999,17 +987,19 @@ function StudyPage({
             </Pressable>
           ))}
         </View>
-        <Text style={styles.secondaryPanelText}>{master.doctrine}</Text>
-      </View>
+        <Text style={styles.studyDoctrine}>{master.doctrine}</Text>
+      </MuralHeader>
       <View style={[styles.primaryPanel, isMobile && styles.primaryPanelMobile]}>
-        <Frost intensity={26} />
+        <Frost intensity={19} />
         <View style={[styles.stepHeaderRow, isMobile && styles.stepHeaderRowMobile]}>
           <View style={styles.stepSeal}>
             <Text style={styles.stepSealText}>{`0${stepIndex + 1}`.slice(-2)}</Text>
           </View>
           <View style={styles.stepHeaderCopy}>
             <Text style={styles.panelEyebrow}>研习次第</Text>
-            <Text style={styles.primaryPanelTitle}>{currentStep.title}</Text>
+            <Text accessibilityRole="header" role="heading" aria-level={1} style={styles.primaryPanelTitle}>
+              {currentStep.title}
+            </Text>
             <Text style={styles.primaryPanelText}>{currentStep.subtitle}</Text>
           </View>
         </View>
@@ -1029,15 +1019,23 @@ function StudyPage({
               const active = index === stepIndex;
               const complete = index < stepIndex;
               return (
-                <View
+                <Pressable
                   key={step.key}
-                  style={[styles.stepChip, active && styles.stepChipActive, complete && styles.stepChipComplete]}
+                  accessibilityRole="button"
+                  accessibilityLabel={(complete ? '回到' : '步骤') + step.nav}
+                  disabled={!complete}
+                  onPress={() => revisit(index)}
+                  style={[
+                    styles.stepChip,
+                    active && styles.stepChipActive,
+                    complete && styles.stepChipComplete,
+                  ]}
                 >
                   <Text style={[styles.stepChipNumber, (active || complete) && styles.stepChipNumberActive]}>
                     {`0${index + 1}`.slice(-2)}
                   </Text>
                   <Text style={[styles.stepChipText, active && styles.stepChipTextActive]}>{step.nav}</Text>
-                </View>
+                </Pressable>
               );
             })}
           </View>
@@ -1074,10 +1072,11 @@ function StudyPage({
   );
 }
 
-function MethodPage({ isWide, isMobile }) {
+function MethodPage({ isWide, navigate }) {
   return (
     <View style={styles.pageStack}>
-      <PageIntro
+      <ChapterHeader
+        seal="研"
         eyebrow="研究方法"
         title="研究方法与资料边界"
         description="本站依据公开可核验资料，对三位国医大师脑病相关学术内容进行整理。"
@@ -1122,7 +1121,9 @@ function MethodPage({ isWide, isMobile }) {
       </View>
 
       <View style={styles.buttonRow}>
-        <SecondaryButton text="查看隐私与支持" onPress={() => Linking.openURL(siteLinks.support)} />
+        <SecondaryButton text="查阅文献阁" onPress={() => navigate('/library')} />
+        <SecondaryButton text="隐私政策" onPress={() => Linking.openURL(siteLinks.privacy)} />
+        <SecondaryButton text="支持与联系" onPress={() => Linking.openURL(siteLinks.support)} />
       </View>
     </View>
   );
@@ -1132,8 +1133,12 @@ function NotFoundPage({ navigate }) {
   return (
     <View style={styles.pageStack}>
       <View style={styles.secondaryPanel}>
-        <Text style={styles.secondaryPanelTitle}>未找到此卷</Text>
-        <Text style={styles.secondaryPanelText}>当前路径不在站点结构内，已为你保留返回首页与进入研习入口。</Text>
+        <Text accessibilityRole="header" role="heading" aria-level={1} style={styles.secondaryPanelTitle}>
+          未找到此卷
+        </Text>
+        <Text style={styles.secondaryPanelText}>
+          当前路径不在站点结构内，已为你保留返回首页与进入研习入口。
+        </Text>
         <View style={styles.buttonRow}>
           <SecondaryButton text="返回首页" onPress={() => navigate('/')} />
           <PrimaryButton text="继续研习" onPress={() => navigate('/study')} />
@@ -1146,21 +1151,10 @@ function NotFoundPage({ navigate }) {
 function SectionHeading({ title }) {
   return (
     <View style={styles.sectionHeading}>
-      <Text accessibilityRole="header" style={styles.sectionTitle}>
+      <Text accessibilityRole="header" role="heading" aria-level={2} style={styles.sectionTitle}>
         {title}
       </Text>
-    </View>
-  );
-}
-
-function PageIntro({ eyebrow, title, description }) {
-  return (
-    <View style={styles.pageIntro}>
-      <Text style={styles.sectionEyebrow}>{eyebrow}</Text>
-      <Text accessibilityRole="header" style={styles.pageTitle}>
-        {title}
-      </Text>
-      <Text style={styles.pageDescription}>{description}</Text>
+      <ChapterRule />
     </View>
   );
 }
@@ -1296,6 +1290,7 @@ function ChipGrid({ options, values, onPress }) {
           <Pressable
             key={label}
             accessibilityRole="checkbox"
+            aria-checked={selected}
             accessibilityState={{ checked: selected }}
             style={[styles.choiceChip, selected && styles.choiceChipSelected]}
             onPress={() => onPress(label)}
@@ -1310,35 +1305,33 @@ function ChipGrid({ options, values, onPress }) {
 
 function SiteFooter({ navigate, openExternal }) {
   return (
-    <View style={styles.footer}>
-      <View style={styles.footerCrest}>
-        <View style={styles.footerCrestLine} />
-        <View style={styles.footerPeakLeft} />
-        <View style={styles.footerPeakCenter} />
-        <View style={styles.footerPeakRight} />
-      </View>
+    <View role={web ? 'contentinfo' : undefined} style={styles.footer}>
+      <Colophon />
       <Text style={styles.footerClosing}>循证读案，师古知新。</Text>
 
       <View style={styles.footerLinks}>
-        <Pressable onPress={() => navigate('/')}>
+        <Pressable accessibilityRole="button" onPress={() => navigate('/')}>
           <Text style={styles.footerLink}>首页</Text>
         </Pressable>
-        <Pressable onPress={() => navigate('/masters')}>
+        <Pressable accessibilityRole="button" onPress={() => navigate('/masters')}>
           <Text style={styles.footerLink}>三家学脉</Text>
         </Pressable>
-        <Pressable onPress={() => navigate('/study')}>
+        <Pressable accessibilityRole="button" onPress={() => navigate('/study')}>
           <Text style={styles.footerLink}>研习入口</Text>
         </Pressable>
-        <Pressable onPress={() => navigate('/library')}>
+        <Pressable accessibilityRole="button" onPress={() => navigate('/library')}>
           <Text style={styles.footerLink}>文献阁</Text>
         </Pressable>
-        <Pressable onPress={() => navigate('/method')}>
+        <Pressable accessibilityRole="button" onPress={() => navigate('/method')}>
           <Text style={styles.footerLink}>研究方法</Text>
         </Pressable>
-        <Pressable onPress={() => openExternal(siteLinks.support)}>
-          <Text style={styles.footerLink}>隐私与支持</Text>
+        <Pressable accessibilityRole="button" onPress={() => openExternal(siteLinks.support)}>
+          <Text style={styles.footerLink}>支持与联系</Text>
         </Pressable>
-        <Pressable onPress={() => openExternal(siteLinks.github)}>
+        <Pressable accessibilityRole="link" onPress={() => openExternal(siteLinks.privacy)}>
+          <Text style={styles.footerLink}>隐私政策</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => openExternal(siteLinks.github)}>
           <Text style={styles.footerLink}>项目源码</Text>
         </Pressable>
       </View>
@@ -1354,15 +1347,15 @@ function SiteFooter({ navigate, openExternal }) {
 
 const colors = {
   bg: '#081e1d',
-  bgRaised: 'rgba(17,44,43,.78)',
-  card: 'rgba(18,43,41,.87)',
-  cardSoft: 'rgba(38,66,62,.75)',
-  cardLight: '#43544a',
-  line: 'rgba(224,235,210,.23)',
+  bgRaised: 'rgba(9,34,35,.45)',
+  card: 'rgba(7,31,32,.50)',
+  cardSoft: 'rgba(12,36,37,.42)',
+  cardLight: '#f3cd91',
+  line: 'rgba(243,238,208,.31)',
   gold: '#f5ce90',
   goldSoft: '#ac946b',
   ink: '#fff1d8',
-  inkSoft: '#d4ded2',
+  inkSoft: '#ebecdf',
   red: '#ffb99a',
   jade: '#aadfcd',
   blue: '#a7cdd3',
@@ -1390,54 +1383,8 @@ const styles = StyleSheet.create({
     paddingBottom: Platform.OS === 'web' ? 'calc(110px + env(safe-area-inset-bottom, 0px))' : 116,
   },
   studyWidth: { width: '100%', maxWidth: 900, alignSelf: 'center' },
-  backTop: {
-    position: 'absolute',
-    right: 18,
-    width: 46,
-    height: 46,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#173d39',
-    borderRadius: 25,
-    borderWidth: 1,
-    borderColor: '#a3946e',
-    ...glass,
-  },
   pageStack: {
     gap: 24,
-  },
-  heroPanel: {
-    ...glass,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.line,
-    padding: 24,
-    gap: 18,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOpacity: 0.32,
-    shadowRadius: 22,
-    shadowOffset: { width: 0, height: 14 },
-    overflow: 'hidden',
-  },
-  heroTitle: {
-    color: colors.ink,
-    fontSize: 42,
-    lineHeight: 50,
-    fontWeight: '800',
-    fontFamily: fontStacks.serif,
-  },
-  heroLead: {
-    color: colors.inkSoft,
-    fontSize: 17,
-    lineHeight: 29,
-    fontFamily: fontStacks.serif,
-  },
-  heroCaption: {
-    color: colors.inkSoft,
-    fontSize: 14,
-    lineHeight: 24,
-    fontFamily: fontStacks.sans,
   },
   heroButtonRow: {
     flexDirection: 'row',
@@ -1467,10 +1414,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
-    borderRadius: 10,
+    borderRadius: 25,
     borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: 'transparent',
+    backgroundColor: '#0a28295c',
   },
   secondaryButtonDisabled: {
     opacity: 0.45,
@@ -1484,19 +1431,11 @@ const styles = StyleSheet.create({
   secondaryButtonTextDisabled: {
     color: colors.inkSoft,
   },
-  sectionHeading: {
-    gap: 4,
-  },
-  sectionEyebrow: {
-    color: colors.gold,
-    fontSize: 12,
-    letterSpacing: 1.8,
-    textTransform: 'uppercase',
-    fontFamily: fontStacks.sans,
-  },
+  sectionHeading: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   sectionTitle: {
+    flexShrink: 1,
     color: colors.ink,
-    fontSize: 30,
+    fontSize: 26,
     fontWeight: '700',
     fontFamily: fontStacks.serif,
   },
@@ -1506,7 +1445,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgRaised,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 16,
+    borderRadius: 21,
     padding: 20,
     gap: 10,
   },
@@ -1556,7 +1495,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bgRaised,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 16,
+    borderRadius: 21,
     padding: 18,
     gap: 8,
   },
@@ -1571,70 +1510,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 23,
     fontFamily: fontStacks.sans,
-  },
-  pageIntro: {
-    gap: 8,
-  },
-  pageTitle: {
-    color: colors.ink,
-    fontSize: 28,
-    fontWeight: '800',
-    fontFamily: fontStacks.serif,
-  },
-  pageDescription: {
-    color: colors.inkSoft,
-    fontSize: 15,
-    lineHeight: 25,
-    maxWidth: 940,
-    fontFamily: fontStacks.sans,
-  },
-  masterHero: {
-    gap: 14,
-  },
-  masterHeroShell: {
-    gap: 16,
-  },
-  masterHeroShellWide: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-  },
-  masterHeroCopyPanel: {
-    flex: 1.15,
-  },
-  masterSubTitle: {
-    color: colors.inkSoft,
-    fontSize: 16,
-    lineHeight: 24,
-    fontFamily: fontStacks.sans,
-  },
-  masterHeroLead: {
-    color: colors.gold,
-  },
-  masterHeroArtPanel: {
-    flex: 0.85,
-    justifyContent: 'flex-start',
-  },
-  masterHeroArtPanelMobile: {
-    flex: undefined,
-  },
-  masterHeroArtworkFrame: {
-    aspectRatio: 2,
-    width: '100%',
-    borderRadius: 16,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#3c2d22',
-    backgroundColor: '#0f0b08',
-  },
-  masterHeroArtwork: {
-    width: '100%',
-    height: '100%',
-  },
-  masterHeroArtworkTitle: {
-    color: colors.ink,
-    fontSize: 18,
-    fontWeight: '700',
-    fontFamily: fontStacks.serif,
   },
   scrollColumns: {
     gap: 18,
@@ -1653,16 +1528,13 @@ const styles = StyleSheet.create({
   },
   secondaryPanel: {
     ...glass,
+    overflow: 'hidden',
     backgroundColor: colors.bgRaised,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 16,
+    borderRadius: 21,
     padding: 20,
     gap: 14,
-  },
-  secondaryPanelMobile: {
-    padding: 16,
-    gap: 12,
   },
   primaryPanel: {
     overflow: 'hidden',
@@ -1730,7 +1602,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.cardSoft,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 16,
+    borderRadius: 21,
     padding: 18,
     gap: 8,
   },
@@ -1776,6 +1648,7 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   evidenceCard: {
+    ...glass,
     flexGrow: 1,
     flexBasis: 'auto',
     width: '100%',
@@ -1822,11 +1695,16 @@ const styles = StyleSheet.create({
     textDecorationLine: 'underline',
     fontFamily: fontStacks.sans,
   },
+  masterHint: { color: '#f0e3cf', fontSize: 13 },
+  studyDoctrine: { fontFamily: serif, fontSize: 16, lineHeight: 24, color: '#fff1dd' },
   masterSwitchRow: {
+    width: '100%',
+    maxWidth: 355,
     flexDirection: 'row',
     gap: 8,
   },
   masterSwitchCard: {
+    ...glass,
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1849,7 +1727,7 @@ const styles = StyleSheet.create({
     fontFamily: fontStacks.serif,
   },
   masterSwitchNameActive: {
-    color: colors.gold,
+    color: '#172b24',
   },
   stepHeaderRow: {
     flexDirection: 'row',
@@ -1907,7 +1785,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   stepChip: {
-    ...glass,
+    flex: 1,
+    justifyContent: 'center',
+    minHeight: 44,
     paddingHorizontal: 12,
     paddingVertical: 10,
     minWidth: 112,
@@ -1921,11 +1801,11 @@ const styles = StyleSheet.create({
   },
   stepChipActive: {
     borderColor: colors.gold,
-    backgroundColor: '#495441',
+    backgroundColor: 'rgba(181,126,54,.31)',
   },
   stepChipComplete: {
     borderColor: colors.goldSoft,
-    backgroundColor: '#1b3835',
+    backgroundColor: '#19554c7d',
   },
   stepChipNumber: {
     color: colors.inkSoft,
@@ -1965,7 +1845,7 @@ const styles = StyleSheet.create({
   },
   optionCardSelected: {
     borderColor: colors.gold,
-    backgroundColor: '#495441',
+    backgroundColor: 'rgba(181,126,54,.31)',
   },
   optionTitle: {
     color: colors.ink,
@@ -1986,7 +1866,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.cardSoft,
     borderWidth: 1,
     borderColor: colors.line,
-    borderRadius: 16,
+    borderRadius: 21,
     padding: 16,
     gap: 10,
   },
@@ -2003,20 +1883,25 @@ const styles = StyleSheet.create({
   },
   choiceChip: {
     ...glass,
+    flexDirection: 'row',
+    gap: 6,
+    alignItems: 'center',
+    maxWidth: '100%',
     minHeight: 44,
     justifyContent: 'center',
     paddingHorizontal: 12,
     paddingVertical: 9,
-    borderRadius: 9,
+    borderRadius: 17,
     borderWidth: 1,
     borderColor: colors.line,
-    backgroundColor: '#1b3835',
+    backgroundColor: '#15393863',
   },
   choiceChipSelected: {
     borderColor: colors.gold,
-    backgroundColor: '#495441',
+    backgroundColor: 'rgba(181,126,54,.31)',
   },
   choiceChipText: {
+    flexShrink: 1,
     color: colors.inkSoft,
     fontSize: 14,
     fontFamily: fontStacks.sans,
@@ -2040,28 +1925,6 @@ const styles = StyleSheet.create({
   },
   resultStack: {
     gap: 18,
-  },
-  resultArtworkStack: {
-    gap: 8,
-  },
-  resultArtworkFrame: {
-    aspectRatio: 2,
-    width: '100%',
-    borderRadius: 16,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#35281e',
-    backgroundColor: '#0f0b08',
-  },
-  resultArtwork: {
-    width: '100%',
-    height: '100%',
-  },
-  resultArtworkTitle: {
-    color: colors.ink,
-    fontSize: 15,
-    fontWeight: '700',
-    fontFamily: fontStacks.serif,
   },
   reasonCard: {
     backgroundColor: colors.cardSoft,
@@ -2248,44 +2111,17 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   footer: {
-    marginTop: 16,
-    paddingTop: 24,
-    gap: 10,
-  },
-  footerCrest: {
-    height: 30,
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  footerCrestLine: {
-    height: 1,
-    backgroundColor: colors.goldSoft,
-  },
-  footerPeakLeft: {
-    position: 'absolute',
-    left: '18%',
-    width: 40,
-    height: 1,
-    backgroundColor: colors.gold,
-    transform: [{ rotate: '-18deg' }],
-  },
-  footerPeakCenter: {
-    position: 'absolute',
-    left: '45%',
-    width: 56,
-    height: 1,
-    backgroundColor: colors.gold,
-    transform: [{ rotate: '14deg' }],
-  },
-  footerPeakRight: {
-    position: 'absolute',
-    right: '16%',
-    width: 46,
-    height: 1,
-    backgroundColor: colors.gold,
-    transform: [{ rotate: '-10deg' }],
+    ...glass,
+    padding: 22,
+    gap: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 24,
+    backgroundColor: 'rgba(7,26,25,.43)',
   },
   footerClosing: {
+    letterSpacing: 3,
     color: colors.ink,
     fontSize: 16,
     lineHeight: 24,
@@ -2294,9 +2130,11 @@ const styles = StyleSheet.create({
   footerLinks: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 16,
+    justifyContent: 'center',
+    columnGap: 18,
   },
   footerNote: {
+    textAlign: 'center',
     color: colors.inkSoft,
     fontSize: 13,
     lineHeight: 22,
@@ -2304,9 +2142,9 @@ const styles = StyleSheet.create({
     fontFamily: fontStacks.sans,
   },
   footerLink: {
-    color: colors.jade,
+    lineHeight: 44,
+    color: '#cceae1',
     fontSize: 14,
-    textDecorationLine: 'underline',
     fontFamily: fontStacks.sans,
   },
 });

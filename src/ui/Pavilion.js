@@ -1,10 +1,13 @@
-import { Image, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Animated, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Kicker, MuralHeader } from './Mural';
-import { ChapterRule } from './Ornaments';
+import { BackToTop, ChapterRule } from './Ornaments';
+import { GlassDock, useGlass } from './Transparency';
+import { useScene } from './Gallery';
 import { sceneFor } from './scenes';
 import { masters, orderedMasterIds } from '../data/catalog';
-import { Frost, glass, Icon, murals, serif } from './art';
+import { Frost, glass, Icon, liquid, MuralImage, serif } from './art';
 
 const tabs = [
   ['home', '首页', '首页', '/'],
@@ -14,22 +17,56 @@ const tabs = [
   ['method', '方法', '研究方法', '/method'],
 ];
 
-export function Navigation({ current, navigate, mobile }) {
+// One moving highlight sits behind the tab labels. Proportional positions survive rotation.
+function Selection({ index }) {
+  const { reduced, paused } = useScene();
+  const shift = useRef(new Animated.Value(index)).current;
+  useEffect(() => {
+    if (reduced || paused || index < 0) {
+      shift.setValue(index);
+      return;
+    }
+    const spring = Animated.spring(shift, {
+      toValue: index,
+      stiffness: 280,
+      damping: 25,
+      mass: 0.78,
+      useNativeDriver: false,
+    });
+    spring.start();
+    return () => spring.stop();
+  }, [index, shift, reduced, paused]);
+
+  if (index < 0) return null;
+  const left = shift.interpolate({ inputRange: [0, tabs.length], outputRange: ['0%', '100%'] });
+  return <Animated.View pointerEvents="none" style={[s.selection, { left }]} />;
+}
+
+export function Navigation({ current, navigate, mobile, progress, top }) {
+  const tiny = useWindowDimensions().width < 340;
+  const index = tabs.findIndex(([, , , url]) => current === url || current.startsWith(url + '/'));
   return (
-    <View role={Platform.OS === 'web' ? 'navigation' : undefined} style={[s.dock, mobile && s.bottom]}>
-      <Frost intensity={34} />
-      <View style={[s.bar, mobile && s.smallBar]}>
-        {!mobile && (
-          <Pressable accessibilityRole="button" style={s.brand} onPress={() => navigate('/')}>
-            <View style={s.seal}>
-              <Text style={s.sealText}>國醫</Text>
-            </View>
-            <Text style={s.brandTitle}>国医大师脑病学术传承馆</Text>
-          </Pressable>
-        )}
-        <View accessibilityRole="tablist" accessibilityLabel="主导航" style={[s.tabs, mobile && s.smallBar]}>
-          {tabs.map(([icon, short, label, url]) => {
-            const active = current === url || current.startsWith(url + '/');
+    <View
+      role={Platform.OS === 'web' ? 'navigation' : undefined}
+      style={[s.bar, mobile && s.bottom, tiny && { width: '98%' }]}
+    >
+      {!mobile && (
+        <Pressable accessibilityRole="button" style={s.brand} onPress={() => navigate('/')}>
+          <View style={s.seal}>
+            <Text style={s.sealText}>國醫</Text>
+          </View>
+          <Text style={s.brandTitle}>国医大师脑病学术传承馆</Text>
+        </Pressable>
+      )}
+      <GlassDock
+        mobile={mobile}
+        route={current}
+        style={[s.dock, mobile && s.smallDock, tiny && { paddingHorizontal: 2 }]}
+      >
+        <View style={s.track} accessibilityRole="tablist" accessibilityLabel="主导航">
+          <Selection index={index} />
+          {tabs.map(([icon, short, label, url], i) => {
+            const active = index === i;
             return (
               <Pressable
                 key={url}
@@ -42,10 +79,9 @@ export function Navigation({ current, navigate, mobile }) {
                   s.tab,
                   mobile && s.smallTab,
                   (pressed || hovered) && s.hover,
-                  active && s.active,
                 ]}
               >
-                <Icon name={icon} size={mobile ? 21 : 18} color={active ? '#ffe0a0' : '#e2e6d8'} />
+                <Icon name={icon} size={mobile ? 21 : 18} color={active ? '#ffe2a8' : '#f5f3df'} />
                 <Text style={[s.tabText, mobile && s.smallLabel, active && s.activeText]}>
                   {mobile ? short : label}
                 </Text>
@@ -53,12 +89,14 @@ export function Navigation({ current, navigate, mobile }) {
             );
           })}
         </View>
-      </View>
+        <BackToTop ref={progress} top={top} />
+      </GlassDock>
     </View>
   );
 }
 
 export function Frontispiece({ navigate }) {
+  const { material, solid } = useGlass();
   const { width } = useWindowDimensions();
   const small = width < 720;
   return (
@@ -93,8 +131,10 @@ export function Frontispiece({ navigate }) {
         <Pressable
           accessibilityRole="button"
           onPress={() => navigate('/library')}
-          style={({ pressed }) => [s.action, s.secondary, pressed && s.pressed]}
+          style={({ pressed }) => [s.action, s.secondary, material, pressed && s.pressed]}
+          {...liquid}
         >
+          {!solid && <Frost radius={26} />}
           <Icon name="library" size={17} />
           <Text style={s.secondaryText}>查文献</Text>
         </Pressable>
@@ -113,9 +153,10 @@ function Album({ id, wide }) {
   return (
     <View pointerEvents="none" style={s.scene}>
       <View style={{ position: 'absolute', right: 0, top: 0, width: size, height: size / 2, ...s.feather }}>
-        <Image
+        <MuralImage
           accessible={false}
-          source={murals[sceneFor('/masters/' + id)]}
+          id={sceneFor('/masters/' + id)}
+          size="card"
           style={{ position: 'absolute', right: -size * 0.075, top: 0, width: size, height: size / 2 }}
         />
         <LinearGradient
@@ -128,12 +169,12 @@ function Album({ id, wide }) {
       <LinearGradient
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
-        colors={['#0b2426f5', '#0d2726ce', '#07171615', '#07171600']}
+        colors={['#0b2426cf', '#0d2726a8', '#07171615', '#07171600']}
         locations={[0, 0.35, 0.63, 1]}
         style={StyleSheet.absoluteFill}
       />
       <LinearGradient
-        colors={['#06181500', '#06181500', '#061815bc', '#061815db']}
+        colors={['#06181500', '#06181500', '#061815ad', '#061815bc']}
         locations={[0, 0.44, 0.79, 1]}
         style={StyleSheet.absoluteFill}
       />
@@ -142,6 +183,7 @@ function Album({ id, wide }) {
 }
 
 export function Lineages({ navigate, detailed = false }) {
+  const { material, solid } = useGlass();
   const wide = useWindowDimensions().width >= 900;
   return (
     <View style={{ gap: 16 }}>
@@ -167,12 +209,13 @@ export function Lineages({ navigate, detailed = false }) {
               accessibilityLabel={Platform.OS === 'web' ? undefined : '进入' + master.name + '学脉'}
               style={({ hovered, pressed }) => [
                 s.card,
+                material,
                 wide && s.wideCard,
                 (pressed || hovered) && s.highlight,
               ]}
               onPress={() => navigate('/masters/' + id)}
             >
-              <Frost intensity={18} />
+              {!solid && <Frost intensity={12} />}
               <Album id={id} wide={wide} />
               <View style={s.heading}>
                 <Text style={[s.number, { color: tones[i] }]}>
@@ -209,55 +252,69 @@ const seal = {
 };
 const s = StyleSheet.create({
   row: { flexDirection: 'row' },
-  dock: {
-    ...glass,
-    backgroundColor: 'rgba(5,26,25,.51)',
-    borderBottomWidth: 1,
-    borderColor: '#ffffff20',
-    overflow: 'hidden',
-  },
-  bottom: {
-    position: 'absolute',
-    bottom: 10,
-    alignSelf: 'center',
-    width: '95%',
-    maxWidth: 530,
-    borderRadius: 36,
-    borderWidth: 1,
-    borderColor: '#e7f3d552',
-    backgroundColor: 'rgba(6,31,29,.53)',
-  },
   bar: {
     ...row,
     justifyContent: 'space-between',
-    padding: 16,
     paddingHorizontal: 24,
+    paddingTop: 14,
+    paddingBottom: 5,
     alignSelf: 'center',
     maxWidth: 1248,
     width: '100%',
   },
-  smallBar: { padding: 3, paddingHorizontal: 3, width: '100%' },
-  brand: { ...row, gap: 12, minHeight: 44 },
+  bottom: {
+    flexShrink: 0,
+    paddingTop: 6,
+    paddingHorizontal: 0,
+    paddingBottom: 0,
+    marginBottom: Platform.OS === 'web' ? 'calc(10px + env(safe-area-inset-bottom, 0px))' : 10,
+    alignSelf: 'center',
+    width: '95%',
+    maxWidth: 530,
+  },
+  brand: { ...row, gap: 12, minHeight: 44, borderRadius: 12 },
   seal: { ...seal, width: 38, height: 38 },
-
   sealText: { color: '#fff2d3', fontSize: 15, fontWeight: '800', fontFamily: serif },
   brandTitle: { fontFamily: serif, fontSize: 20, color: '#fff1d3', fontWeight: '700', letterSpacing: 1 },
-  tabs: { ...row, gap: 2 },
+  dock: {
+    ...row,
+    borderRadius: 36,
+    padding: 5,
+    width: '66%',
+    maxWidth: 678,
+    overflow: 'hidden',
+  },
+  smallDock: { width: '100%' },
+  track: { ...row, flex: 1 },
+  selection: {
+    position: 'absolute',
+    width: '20%',
+    height: '100%',
+    borderRadius: 30,
+    backgroundColor: 'rgba(255,238,193,.19)',
+    ...Platform.select({
+      web: {
+        backgroundImage:
+          'linear-gradient(135deg, rgba(255,254,235,.14),transparent 55%,rgba(250,232,181,.09))',
+        boxShadow:
+          'inset 0 1px 3px rgba(255,253,225,.22), inset 0 -1px 4px rgba(225,254,244,.12),0 2px 7px rgba(1,14,12,.1)',
+      },
+    }),
+  },
   tab: {
+    flex: 1,
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 28,
-    paddingHorizontal: 12,
     flexDirection: 'row',
-    gap: 7,
+    gap: 6,
   },
-  hover: { backgroundColor: '#ffffff0c' },
-  active: { ...glass, backgroundColor: '#f5d09429', borderWidth: 1, borderColor: '#ffe1af49' },
-  smallTab: { flexDirection: 'column', gap: 3, paddingHorizontal: 0, flex: 1, minHeight: 54 },
-  tabText: { color: '#f1f3e9', fontSize: 15, fontWeight: '500' },
+  hover: { backgroundColor: '#ffffff10' },
+  smallTab: { flexDirection: 'column', gap: 3, minHeight: 54 },
+  tabText: { color: '#fff8eb', fontSize: 15, fontWeight: '500' },
   smallLabel: { fontSize: 12, fontWeight: '600' },
-  activeText: { color: '#ffdc9e', fontWeight: '700' },
+  activeText: { color: '#ffe2a4', fontWeight: '700' },
   title: { color: '#fff2d6', fontFamily: serif, letterSpacing: 3, fontWeight: '800' },
   sub: { fontFamily: serif, color: '#f4e5c9', fontSize: 17, lineHeight: 27, letterSpacing: 1 },
   actions: { ...row, gap: 10, flexWrap: 'wrap', marginTop: 10 },
@@ -272,7 +329,7 @@ const s = StyleSheet.create({
   },
   primary: { backgroundColor: '#f6d299', borderColor: '#fff0ca', borderWidth: 1 },
   primaryText: { color: '#172f29', fontSize: 16, fontWeight: '700' },
-  secondary: { ...glass, backgroundColor: '#153f374d', borderColor: '#f9edd576', borderWidth: 1 },
+  secondary: glass,
   secondaryText: { color: '#fff4dd', fontSize: 15, fontWeight: '600' },
   pressed: { opacity: 0.8 },
   note: { fontSize: 12, color: '#e0e7d8', lineHeight: 20 },
@@ -288,12 +345,9 @@ const s = StyleSheet.create({
     ...glass,
     padding: 20,
     gap: 9,
-    backgroundColor: 'rgba(22,49,46,.39)',
-    borderWidth: 1,
-    borderColor: '#d2dfc64f',
   },
   wideCard: { flex: 1 },
-  highlight: { backgroundColor: '#33544e88', borderColor: '#f3d9a1' },
+  highlight: { transform: [{ translateY: -2 }] },
   feather: Platform.select({
     web: {
       maskImage: 'linear-gradient(to right,transparent,black 22%)',
@@ -303,15 +357,11 @@ const s = StyleSheet.create({
   }),
   scene: { position: 'absolute', width: '100%', height: 176, top: 0, left: 0, overflow: 'hidden' },
   roundArrow: {
-    ...glass,
-    backgroundColor: '#03191a91',
     width: 30,
     height: 30,
-    borderRadius: 16,
-    borderColor: '#ffe2a44d',
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    ...Platform.select({ web: { filter: 'drop-shadow(0 1px 2px #091716)' } }),
   },
   number: { fontSize: 13, letterSpacing: 0.7, fontWeight: '600' },
   name: { fontFamily: serif, color: '#fff1d6', fontSize: 30, fontWeight: '700', letterSpacing: 4 },

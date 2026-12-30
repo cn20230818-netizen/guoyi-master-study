@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>下载与安装｜国医大师脑病学术传承馆</title>
+  <meta name="description" content="下载脑病学脉研习 Android 离线版，或在 iPhone 和 iPad 上将研习馆添加到主屏幕。">
+  <meta name="theme-color" content="#0b2523">
+  <link rel="canonical" href="https://www.guoyinaobing.cn/download.html">
+  <link rel="stylesheet" href="./folio.css">
+  <link rel="stylesheet" href="./download.css">
+  <script type="module" src="./folio.js"></script>
+  <style>:root { --painting: url('../assets/cranes.jpg'); }</style>
+</head>
+<body>
+  <main>
+    <nav><a href="./">‹　国医大师脑病学术传承馆</a></nav>
+    <header>
+      <div class="brand"><img src="./guoyi-192.png" width="50" height="50" alt="">脑病学脉研习</div>
+      <h1>随身研习</h1>
+      <p>三家学脉，十五幅敦煌画卷。<br>把研习馆带在身边。</p>
+    </header>
+    <section class="card" aria-label="手机安装">
+      <div class="devices">
+        <article id="android">
+          <h2><svg aria-hidden="true" viewBox="0 0 32 32"><path d="M3 22a13 13 0 0 1 26 0zM10 10 7 5m15 5 3-5"/><path d="M10 17h.2m11.5 0h.2" stroke-width="3.5"/></svg>Android <span>安卓</span></h2>
+          <p>离线阅读版 · Android 9 及以上</p>
+          <a class="cta" href="./{{APK}}" download>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>下载 Android 安装包</a>
+          <p class="meta">APK　v{{VERSION}}　·　{{SIZE}} MB</p>
+          <p>下载后在「文件」或「下载内容」中打开 APK，按手机提示安装。请保持系统 WebView 或 Chrome 为最新版本。打开原文需联网。</p>
+          <details><summary>查看安装包校验值</summary><code>SHA-256<br>{{SHA}}</code></details>
+        </article>
+        <article id="ios">
+          <h2><svg aria-hidden="true" viewBox="0 0 32 32"><rect x="7" y="2" width="18" height="28" rx="4"/><path d="M14 6h4m-4 20h4"/></svg>iOS <span>iPhone 与 iPad</span></h2>
+          <p>Safari 网页 App · 使用时需联网</p>
+          <a class="cta light" href="#steps" id="guide">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 15V2M8 6l4-4 4 4M7 10H4v12h16V10h-3"/></svg>添加到主屏幕 · 查看步骤</a>
+          <p class="meta">安装后，从主屏幕图标进入研习馆</p>
+          <div id="steps" tabindex="-1">
+            <ol>
+              <li>在 Safari 打开本页，轻点「共享」。</li>
+              <li>选择「添加到主屏幕」。</li>
+              <li>若显示「作为网页 App 打开」，请开启，然后轻点「添加」。</li>
+            </ol>
+            <a href="https://support.apple.com/zh-cn/guide/iphone/iphea86e5236/ios" rel="noopener" target="_blank">查看 Apple 图解 ↗</a>
+          </div>
+          <p id="hint">在 Safari 将研习馆添加到主屏幕，即可像 App 一样打开。无需下载 IPA 文件。</p>
+        </article>
+      </div>
+      <div class="share">
+        <img src="./install-qr.png" width="116" height="116" alt="扫码打开本页">
+        <div><h3>手机扫码安装</h3>
+          <p>用系统相机扫描二维码，选择适合手机的版本。</p>
+          <button id="copy" type="button" hidden>复制安装页链接</button>
+          <output id="notice" aria-live="polite"></output>
+        </div>
+      </div>
+    </section>
+    <footer><a href="./">在线研习</a><a href="./support.html">安装帮助</a><a href="./privacy-policy.html">隐私政策</a></footer>
+  </main>
+  <script>
+    const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+    if (standalone) location.replace('./');
+    const guide = document.querySelector('#guide');
+    const steps = document.querySelector('#steps');
+    function explain(open) {
+      guide.setAttribute('aria-expanded', String(open));
+      steps.hidden = !open;
+      document.querySelector('#hint').hidden = open;
+      guide.lastChild.textContent = open ? '添加到主屏幕 · 收起步骤' : '添加到主屏幕 · 查看步骤';
+    }
+    guide.setAttribute('aria-controls','steps');
+    if (ios) document.querySelector('.devices').prepend(document.querySelector('#ios'));
+    explain(ios || location.hash === '#steps');
+    guide.onclick = e => { e.preventDefault(); explain(steps.hidden); };
+    const copy = document.querySelector('#copy');
+    const link = document.querySelector('link[rel=canonical]').href;
+    const notice = document.querySelector('#notice');
+    copy.hidden = false;
+    copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(link); notice.textContent = '链接已复制'; }
+      catch { notice.textContent = link; }
+    };
+  </script>
+</body>
+</html>

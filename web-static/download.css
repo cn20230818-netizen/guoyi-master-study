@@ -1,0 +1,59 @@
+main { max-width: 1020px; padding-bottom: 24px; }
+body::before { background: linear-gradient(#041d1f99,#04191bec), var(--painting) 67% center/cover; }
+nav { margin: 0; }
+header {
+  position: relative;
+  padding: clamp(30px,5vw,58px) 5% 54px;
+  isolation: isolate;
+  background: linear-gradient(90deg,#0c2728d9,transparent 70%),var(--painting) 65% 41%/cover,var(--preview) 65% 41%/cover;
+  border-radius: 32px 32px 0 0;
+}
+header::before {
+  content:""; position:absolute; inset:0; z-index:-1;
+  background: radial-gradient(ellipse at 72% 27%,#ffdc8d38,transparent 45%);
+  animation: halo 6s ease-in-out infinite alternate;
+}
+@keyframes halo { from{opacity:.15} to{opacity:1} }
+@media(prefers-reduced-motion:reduce){header::before{animation:none}}
+.brand,h2,.cta,footer,.share { display:flex; align-items:center; }
+.brand { gap:14px; color:#ffdfa6; font-weight:700; letter-spacing:3px; }
+.brand img { border-radius:13px; }
+h1 { font-size:clamp(40px,5.6vw,64px);letter-spacing:.1em;margin:12px 0 4px; }
+header p { font: 17px/1.7 'Songti SC',serif; margin:0; color:#fff3d5; text-shadow:0 1px 5px #071e20; }
+section.card { position:relative; margin-top:-24px; border-top:1px solid #fff2be63; padding:clamp(20px,4vw,40px); }
+.devices { display:grid; grid-template-columns:1fr 1fr; }
+article { min-width:0; padding-right:9%; }
+article+article { padding:0 0 0 9%; border-left:1px solid #fdd69444; }
+h2 { font-size:26px; gap:9px; margin:0; color:#fff3d9; }
+h2 span {font:500 14px system-ui; color:#f3d49e; }
+p,li { line-height:1.7; margin:8px 0; }
+svg { width:30px;height:30px;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;fill:none;color:#f1d095; }
+.cta { text-decoration:none;justify-content:center; gap:9px; font:650 16px system-ui; min-height:52px; margin:19px 0 8px; border-radius:40px; color:#142f2a; background:linear-gradient(115deg,#ffecc4,#edba71);box-shadow:inset 0 1px 2px #fff9deaa,0 4px 15px #04131235; }
+.cta:hover { color:#122e28;filter:brightness(1.09) }
+.cta svg {width:21px;height:21px;color:inherit}
+.cta.light { color:#fff0ca;background:linear-gradient(120deg,#fff9e51f,#8bd8c717),rgba(10,41,42,var(--alpha));box-shadow:inset 0 1px 2px #fff9de8c,inset 0 -1px 2px #dbffff50;backdrop-filter:blur(var(--blur)); }
+.meta { text-align:center;font-size:13px; color:#ffdfa5;margin:0 0 16px; }
+summary,#copy,#steps a,footer a {color:#bdeadc;font:500 14px/1.5 system-ui;cursor:pointer;min-height:44px; padding:11px 0; }
+code,output{font:13px/1.7 monospace;overflow-wrap:anywhere;user-select:all;}
+ol{padding-left:1.6em;margin:0}
+.share {border-top:1px solid #ffdc933d;gap:22px;margin-top:22px;padding-top:24px}
+.share img {border-radius:13px;}
+h3 {font-size:21px;margin:0}
+.share p {margin:3px 0;}
+#copy {background:none;border:0;color:#ffda9e;text-decoration:underline;text-underline-offset:4px;margin-right:12px;}
+footer { justify-content:center;gap:24px; }
+footer a{text-decoration:none}
+:focus-visible{outline:2px solid #ffdf98;outline-offset:4px}
+@media(max-width:720px) {
+  header {padding:102px 20px 41px; background:linear-gradient(0deg,#081e20fc,transparent 90%),var(--painting) 74% top/cover,var(--preview) 74% top/cover}
+  header p{font-size:15px} h1{margin:5px 0}
+  .brand img{width:36px;height:36px;border-radius:9px}
+  .devices{grid-template-columns:1fr;}
+  article{padding:0 0 17px;}article+article{padding:25px 0 0;border:0;border-top:1px solid #ffdc9344}
+  .share{margin-top:12px;padding-top:12px}
+  .share img,.share h3,.share p{display:none}
+  .cta {font-size:15px}
+  footer{gap:18px}
+}
+@media(max-width:359px){nav a{font-size:13px}.cta{font-size:14px}}
+@media(prefers-reduced-transparency:reduce){.cta.light{background:#1a4342}}

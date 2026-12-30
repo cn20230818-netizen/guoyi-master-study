@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,13 +11,18 @@ const sharedDescription =
 const sharedKeywords = '国医大师,脑病,中医,学术传承,辨证思维,张学文,刘祖贻,凃晋文,研习,公开医案';
 
 const copies = [
-  ['web-static/privacy-policy.html', 'dist/privacy-policy.html'],
-  ['web-static/support.html', 'dist/support.html'],
+  ['web-static/folio.css', 'dist/folio.css'],
   ['web-static/b1828553539d3c95ec6ff1448bd0c061.txt', 'dist/b1828553539d3c95ec6ff1448bd0c061.txt'],
 ];
 
 const routePages = [
-  { routePath: '/library', directory: 'library', prefix: '../', title: '文献阁｜国医大师脑病学术传承馆', description: '按医家、病门、题名或年份检索三家文献与医案。' },
+  {
+    routePath: '/library',
+    directory: 'library',
+    prefix: '../',
+    title: '文献阁｜国医大师脑病学术传承馆',
+    description: '按医家、病门、题名或年份检索三家文献与医案。',
+  },
   {
     routePath: '/',
     directory: '',
@@ -119,6 +124,19 @@ for (const [source, target] of copies) {
   await copyFile(sourcePath, targetPath);
 }
 
+// Reuse Metro's hashed gallery assets on the two standalone pages.
+const artwork = await readdir(resolve(dist, 'assets/assets'));
+for (const [page, id] of [
+  ['privacy-policy', 'lantern'],
+  ['support', 'goose'],
+]) {
+  const file = artwork.find((name) => name.startsWith(id + '.') && name.endsWith('.jpg'));
+  if (!file) throw new Error('Missing artwork for ' + page);
+  const source = await readFile(resolve(root, 'web-static', page + '.html'), 'utf8');
+  const html = source.replace('../assets/' + id + '.jpg', './assets/assets/' + file);
+  await writeFile(resolve(dist, page + '.html'), html);
+}
+
 for (const page of routePages) {
   const outputPath = page.directory
     ? resolve(dist, page.directory, 'index.html')
@@ -127,11 +145,19 @@ for (const page of routePages) {
   await writeFile(outputPath, buildRouteHtml(rawIndexHtml, page));
 }
 
-const rootHtml = buildRouteHtml(rawIndexHtml, { ...routePages.find(page => page.routePath === '/'), prefix: '/' });
-const fallbackHtml = rootHtml.replace('name="robots" content="index,follow"', 'name="robots" content="noindex"');
+const rootHtml = buildRouteHtml(rawIndexHtml, {
+  ...routePages.find((page) => page.routePath === '/'),
+  prefix: '/',
+});
+const fallbackHtml = rootHtml.replace(
+  'name="robots" content="index,follow"',
+  'name="robots" content="noindex"',
+);
 
 const sitemapEntries = [
-  ...routePages.map((page) => `<url><loc>${siteUrl}${page.routePath === '/' ? '/' : page.routePath}</loc></url>`),
+  ...routePages.map(
+    (page) => `<url><loc>${siteUrl}${page.routePath === '/' ? '/' : page.routePath}</loc></url>`,
+  ),
   `<url><loc>${siteUrl}/privacy-policy.html</loc></url>`,
   `<url><loc>${siteUrl}/support.html</loc></url>`,
 ].join('\n  ');

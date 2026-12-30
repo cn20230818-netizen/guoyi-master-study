@@ -139,7 +139,20 @@ export function Frontispiece({ navigate }) {
           <Text style={s.secondaryText}>查文献</Text>
         </Pressable>
       </View>
-      <Text style={s.note}>仅供学术研习，不替代临床诊疗</Text>
+      <View style={s.installRow}>
+        <Text style={s.note}>仅供学术研习，不替代临床诊疗</Text>
+        {Platform.OS === 'web' && typeof window !== 'undefined' &&
+          window.location.hostname !== 'appassets.androidplatform.net' &&
+          !window.navigator.standalone && !window.matchMedia('(display-mode: standalone)').matches && (
+            <a href="./download.html" style={s.installLink}>
+              <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none"
+                stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+              </svg>
+              手机安装
+            </a>
+          )}
+      </View>
     </MuralHeader>
   );
 }
@@ -332,6 +345,11 @@ const s = StyleSheet.create({
   secondary: glass,
   secondaryText: { color: '#fff4dd', fontSize: 15, fontWeight: '600' },
   pressed: { opacity: 0.8 },
+  installRow: { ...row, flexWrap: 'wrap', columnGap: 16 },
+  installLink: {
+    display: 'flex', alignItems: 'center', gap: 5, textDecoration: 'none',
+    color: '#ffda97', minHeight: 44, fontSize: 15, fontWeight: '700', fontFamily: serif,
+  },
   note: { fontSize: 12, color: '#e0e7d8', lineHeight: 20 },
   heading: { ...row, justifyContent: 'space-between', gap: 10 },
   chapter: { fontFamily: serif, color: '#fff1d4', fontSize: 27, fontWeight: '700', letterSpacing: 3 },

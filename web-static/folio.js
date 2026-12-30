@@ -11,7 +11,7 @@ controls.hidden = true;
 controls.innerHTML = `
   <label for="level">通透度 <output for="level"></output></label>
   <input id="level" aria-label="玻璃通透度" type="range" min="0" max="100" step="1">
-  <button aria-label="恢复默认通透度">重置</button>
+  <button aria-label="重置，恢复默认通透度 ${defaultLevel}%">重置</button>
   <button>完成</button>`;
 nav.append(trigger, controls);
 

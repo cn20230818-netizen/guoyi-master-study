@@ -165,7 +165,7 @@ function Adjuster({ close, mobile }) {
           )}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="恢复默认通透度"
+            accessibilityLabel={`重置，恢复默认通透度 ${defaultLevel}%`}
             onPress={() => adjust(defaultLevel)}
             style={s.action}
           >

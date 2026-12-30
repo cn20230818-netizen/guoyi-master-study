@@ -906,7 +906,7 @@ function MasterDetailPage({ masterId, isWide, isTablet, navigateToStudyWithMaste
       </ChapterHeader>
 
       <View style={[styles.scrollColumns, isWide && styles.scrollColumnsWide]}>
-        <View style={styles.columnMain}>
+        <View style={[styles.detailSection, isWide && styles.wideMain]}>
           <SectionHeading title="学术主轴" />
           <Surface style={styles.secondaryPanel}>
             {master.detailIntro.map((paragraph) => (
@@ -946,7 +946,7 @@ function MasterDetailPage({ masterId, isWide, isTablet, navigateToStudyWithMaste
           </Surface>
         </View>
 
-        <View style={styles.columnSide}>
+        <View style={[styles.detailSection, isWide && styles.wideSide]}>
           <SectionHeading title="代表病门" />
           <View style={styles.tagRow}>
             {master.signatureTopics.map((item) => (
@@ -1509,14 +1509,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
   },
-  columnMain: {
-    flex: 1.2,
-    gap: 22,
-  },
-  columnSide: {
-    flex: 0.8,
-    gap: 22,
-  },
+  // Flex weights divide horizontal space only. Stacked sections need their full content height.
+  detailSection: { gap: 22 },
+  wideMain: { flex: 1.2 },
+  wideSide: { flex: 0.8 },
   secondaryPanel: {
     overflow: 'hidden',
     borderRadius: 26,

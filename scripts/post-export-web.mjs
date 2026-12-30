@@ -17,6 +17,7 @@ const copies = [
 ];
 
 const routePages = [
+  { routePath: '/library', directory: 'library', prefix: '../', title: '文献阁｜国医大师脑病学术传承馆', description: '按医家、病门、题名或年份检索三家文献与医案。' },
   {
     routePath: '/',
     directory: '',
@@ -78,6 +79,7 @@ function injectMeta(html, page) {
   const metaBlock = [
     `<meta name="description" content="${page.description}" />`,
     `<meta name="keywords" content="${sharedKeywords}" />`,
+    '<meta name="theme-color" content="#0b2523" />',
     '<meta name="robots" content="index,follow" />',
     `<link rel="canonical" href="${canonical}" />`,
     `<meta property="og:type" content="website" />`,
@@ -125,11 +127,8 @@ for (const page of routePages) {
   await writeFile(outputPath, buildRouteHtml(rawIndexHtml, page));
 }
 
-const rootHtml = buildRouteHtml(rawIndexHtml, routePages[0]);
-const fallbackHtml = rootHtml.replace(
-  '</head>',
-  '  <script>window.__SITE_ROUTE__=window.location.pathname;</script>\n  </head>',
-);
+const rootHtml = buildRouteHtml(rawIndexHtml, { ...routePages.find(page => page.routePath === '/'), prefix: '/' });
+const fallbackHtml = rootHtml.replace('name="robots" content="index,follow"', 'name="robots" content="noindex"');
 
 const sitemapEntries = [
   ...routePages.map((page) => `<url><loc>${siteUrl}${page.routePath === '/' ? '/' : page.routePath}</loc></url>`),

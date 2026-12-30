@@ -1,4 +1,6 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { issueLinks, isRelevant, mergePending } from './watch-utils.mjs';
+import { literatureWatch as previous } from '../src/data/literature-watch.generated.js';
+import { writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import crypto from 'node:crypto';
@@ -6,11 +8,12 @@ import crypto from 'node:crypto';
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const generatedPath = resolve(root, 'src/data/literature-watch.generated.js');
 
-const userAgent =
-  'Mozilla/5.0 (compatible; GuoyiMasterLiteratureBot/1.0; +https://www.guoyinaobing.cn)';
+const userAgent = 'Mozilla/5.0 (compatible; GuoyiMasterLiteratureBot/1.0; +https://www.guoyinaobing.cn)';
 
 const { masters } = await import(pathToFileURL(resolve(root, 'src/data/catalog.js')).href);
-const { literatureWatchConfig } = await import(pathToFileURL(resolve(root, 'src/data/literature-watch-config.js')).href);
+const { literatureWatchConfig } = await import(
+  pathToFileURL(resolve(root, 'src/data/literature-watch-config.js')).href
+);
 
 const blockedDomains = new Set([
   'duckduckgo.com',
@@ -53,7 +56,7 @@ function decodeDuckDuckGoUrl(rawUrl) {
   try {
     const parsed = new URL(absolute);
     const redirectTarget = parsed.searchParams.get('uddg');
-    return redirectTarget ? decodeURIComponent(redirectTarget) : absolute;
+    return redirectTarget ? redirectTarget : absolute;
   } catch {
     return null;
   }
@@ -62,6 +65,7 @@ function decodeDuckDuckGoUrl(rawUrl) {
 function normalizeUrl(url) {
   try {
     const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) return null;
     parsed.hash = '';
     return parsed.toString();
   } catch {
@@ -71,13 +75,15 @@ function normalizeUrl(url) {
 
 async function fetchText(url) {
   const response = await fetch(url, {
+    signal: AbortSignal.timeout(12000),
+    redirect: 'error',
     headers: {
       'user-agent': userAgent,
       'accept-language': 'zh-CN,zh;q=0.9,en;q=0.8',
     },
   });
 
-  if (!response.ok) {
+  if (response.status !== 200) {
     throw new Error(`HTTP ${response.status}`);
   }
 
@@ -135,21 +141,10 @@ function domainAllowed(url, preferredDomains) {
 }
 
 function detectPublishedAt(html) {
-  const patterns = [
-    /(\d{4}-\d{2}-\d{2})/,
-    /(\d{4}\/\d{2}\/\d{2})/,
-    /(\d{4}\.\d{2}\.\d{2})/,
-    /(\d{4}年\d{1,2}月\d{1,2}日)/,
-  ];
-
-  for (const pattern of patterns) {
-    const match = html.match(pattern);
-    if (match) {
-      return match[1];
-    }
-  }
-
-  return '';
+  const date = html.match(
+    /<meta[^>]+(?:article:published_time|citation_publication_date|publishdate|pubdate)["'][^>]*content=["'](\d{4}[-/]\d{2}[-/]\d{2})/i,
+  );
+  return date ? date[1].replaceAll('/', '-') : '';
 }
 
 function buildCandidate(masterId, query, result, pageMeta, preferredDomains) {
@@ -159,13 +154,13 @@ function buildCandidate(masterId, query, result, pageMeta, preferredDomains) {
   return {
     id,
     masterId,
-    title: pageMeta.title || result.title,
+    title: result.title,
     url: result.url,
     sourceDomain: hostname,
     sourceType: preferredDomains.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`))
       ? '优先公开来源'
       : '公开网页线索',
-    snippet: pageMeta.description || result.snippet || '待进一步人工核对页面摘要。',
+    snippet: pageMeta.description?.slice(0, 180) || result.snippet?.slice(0, 180) || '待进一步人工核对页面摘要。',
     query,
     publishedAt: pageMeta.publishedAt,
     discoveredAt: new Date().toISOString(),
@@ -178,8 +173,9 @@ async function fetchPageMeta(url) {
   try {
     const html = await fetchText(url);
     const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-    const descriptionMatch = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)
-      || html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i);
+    const descriptionMatch =
+      html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i) ||
+      html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i);
 
     return {
       title: titleMatch ? stripTags(titleMatch[1]) : '',
@@ -195,67 +191,67 @@ async function fetchPageMeta(url) {
   }
 }
 
-async function searchMaster(masterId, config) {
-  const knownUrls = new Set(masters[masterId].sources.map((source) => normalizeUrl(source.url)).filter(Boolean));
-  const seen = new Set();
-  const items = [];
+let successfulLists = 0;
 
-  for (const query of config.queries) {
-    const queryUrl = `https://duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
-    let html = '';
-
-    try {
-      html = await fetchText(queryUrl);
-    } catch (error) {
-      console.warn(`Failed search for ${masterId}: ${query}`, error.message);
-      continue;
-    }
-
-    const results = extractDuckDuckGoResults(html);
-
-    for (const result of results) {
-      if (!domainAllowed(result.url, config.preferredDomains)) {
-        continue;
-      }
-
-      if (knownUrls.has(result.url) || seen.has(result.url)) {
-        continue;
-      }
-
-      seen.add(result.url);
-      const pageMeta = await fetchPageMeta(result.url);
-      items.push(buildCandidate(masterId, query, result, pageMeta, config.preferredDomains));
-
-      if (items.length >= 6) {
-        break;
-      }
-    }
-
-    if (items.length >= 6) {
-      break;
-    }
+async function readIndex(url, parse) {
+  try {
+    const results = parse(await fetchText(url));
+    if (!results.length) throw new Error('No recognizable article links');
+    successfulLists++;
+    return results;
+  } catch (error) {
+    console.warn(new URL(url).hostname, error.message);
+    return [];
   }
+}
 
+const journalDomains = ['zzyz', 'hnzk', 'sdzy', 'hbzz', 'zyhs'].map((code) => code + '.cbpt.cnki.net');
+const issues = (
+  await Promise.all(
+    journalDomains.map((domain) => {
+      const url = 'https://' + domain + '/portal/journal/portal/client/index';
+      return readIndex(url, (html) => issueLinks(html, url));
+    }),
+  )
+).flat();
+
+async function searchMaster(masterId, config) {
+  const master = masters[masterId];
+  const seen = new Set(master.sources.map((source) => normalizeUrl(source.url)));
+  for (const item of previous.items) {
+    if (item.masterId === masterId) seen.add(normalizeUrl(item.url));
+  }
+  const allowed = [...journalDomains, ...config.preferredDomains];
+  const items = [];
+  const collect = async (results, query) => {
+    for (const result of results) {
+      if (items.length >= 6) break;
+      if (!isRelevant(result.title, master.name) || !domainAllowed(result.url, allowed) || seen.has(result.url))
+        continue;
+      seen.add(result.url);
+      const meta = await fetchPageMeta(result.url);
+      items.push(buildCandidate(masterId, query, result, meta, allowed));
+    }
+  };
+  await collect(issues, '期刊公开目录');
+  for (const query of config.queries) {
+    if (items.length >= 6) break;
+    const url = 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(query);
+    await collect(await readIndex(url, extractDuckDuckGoResults), query);
+  }
   return items;
 }
 
 const grouped = await Promise.all(
-  Object.entries(literatureWatchConfig.masters).map(async ([masterId, config]) => searchMaster(masterId, config)),
+  Object.entries(literatureWatchConfig.masters).map(([id, config]) => searchMaster(id, config)),
 );
+if (!successfulLists) throw new Error('No readable indexes. Previous watch file preserved.');
 
-const items = grouped.flat().sort((a, b) => {
-  const aDate = a.publishedAt || a.discoveredAt;
-  const bDate = b.publishedAt || b.discoveredAt;
-  return aDate < bDate ? 1 : -1;
-});
-
-const payload = {
-  generatedAt: new Date().toISOString(),
-  note: literatureWatchConfig.note,
-  items,
-};
-
-const fileText = `export const literatureWatch = ${JSON.stringify(payload, null, 2)};\n`;
-
-await writeFile(generatedPath, fileText, 'utf8');
-console.log(`Updated literature watch with ${items.length} pending items.`);
+const items = mergePending(previous.items, grouped.flat(), masters);
+console.log('Readable lists:', successfulLists, 'Pending records:', items.length);
+if (JSON.stringify(items) !== JSON.stringify(previous.items)) {
+  const payload = { generatedAt: new Date().toISOString(), note: literatureWatchConfig.note, items };
+  await writeFile(generatedPath, `export const literatureWatch = ${JSON.stringify(payload, null, 2)};\n`, 'utf8');
+} else {
+  console.log('No changes. Kept the previous snapshot.');
+}

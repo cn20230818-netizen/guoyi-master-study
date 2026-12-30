@@ -1,5 +1,5 @@
 import { forwardRef, useImperativeHandle, useState } from 'react';
-import { glass, Icon } from './art';
+import { Icon } from './art';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle, G, Path } from 'react-native-svg';
 
@@ -79,7 +79,7 @@ export function Corner({ opposite }) {
     <View pointerEvents="none" style={[s.corner, opposite && s.opposite]}>
       <Svg width="86" height="56" viewBox="0 0 86 56" accessible={false}>
         <G stroke={gilt} strokeWidth="1" fill="none" strokeLinecap="round">
-          <Path d="M1 54V26A25 25 0 0 1 26 1H78M7 39V27C7 16 17 7 27 7H48M7 29C8 18 22 21 17 27C15 30 11 27 14 25M30 7C17 8 21 22 27 17C30 14 26 11 25 14M21 21Q23 32 34 34Q32 23 21 21Z" />
+          <Path d="M4 50C8 16 25 5 77 5M10 29C14 21 27 28 19 33C14 37 12 29 18 30M34 10C25 18 35 24 39 20C42 17 38 14 36 17M24 22Q26 33 38 34Q34 24 24 22Z" />
           <Circle cx="83" cy="1.5" r="1" fill={gilt} />
           <Circle cx="20" cy="20" r="1.8" fill={gilt} />
         </G>
@@ -89,7 +89,7 @@ export function Corner({ opposite }) {
 }
 
 // Keep frequent scroll events local to the progress indicator.
-export const BackToTop = forwardRef(function BackToTop({ compact, top }, ref) {
+export const BackToTop = forwardRef(function BackToTop({ top }, ref) {
   const [percent, setPercent] = useState(null);
   useImperativeHandle(
     ref,
@@ -108,12 +108,7 @@ export const BackToTop = forwardRef(function BackToTop({ compact, top }, ref) {
   if (percent == null) return null;
   const circle = Math.PI * 42;
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="回到页首"
-      onPress={top}
-      style={[s.backTop, { bottom: compact ? 94 : 30 }]}
-    >
+    <Pressable accessibilityRole="button" accessibilityLabel="回到页首" onPress={top} style={s.backTop}>
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <Svg width="100%" height="100%" viewBox="0 0 48 48" accessible={false}>
           <Circle cx={24} cy={24} r={21} stroke="#f3dfb047" strokeWidth={1} fill="none" />
@@ -138,17 +133,12 @@ export const BackToTop = forwardRef(function BackToTop({ compact, top }, ref) {
 
 const s = StyleSheet.create({
   backTop: {
-    ...glass,
-    position: 'absolute',
-    right: 15,
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 44,
+    height: 44,
+    marginLeft: 0,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(7,36,34,.75)',
-    borderWidth: 1,
-    borderColor: '#f3dfb069',
   },
   line: { height: StyleSheet.hairlineWidth, flex: 1, backgroundColor: '#f7d89e77' },
   rule: { flex: 1, flexDirection: 'row', gap: 7, alignItems: 'center', opacity: 0.73 },

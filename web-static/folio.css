@@ -3,6 +3,8 @@
 }
 :root {
   color-scheme: dark;
+  --alpha: 0.28;
+  --blur: 4.52px;
 }
 body {
   margin: 0;
@@ -17,7 +19,8 @@ body::before {
   z-index: -1;
   background:
     linear-gradient(#041d1f73, #04191bd9),
-    var(--painting) 62% center / cover;
+    var(--painting) 62% center / cover,
+    var(--preview, none) 62% center / cover;
 }
 main {
   max-width: 960px;
@@ -33,6 +36,7 @@ nav,
 }
 nav {
   margin-bottom: 12px;
+  justify-content: space-between;
   text-shadow:
     0 1px 6px #041b1c,
     0 1px 3px #071312;
@@ -52,12 +56,11 @@ a:hover {
 }
 section {
   padding: clamp(19px, 4vw, 34px);
-  background: #09232180;
+  background: rgba(5, 27, 29, var(--alpha));
   background-image: linear-gradient(125deg, #fffffb15, transparent 46%, #ffdda30d);
-  -webkit-backdrop-filter: blur(11px) saturate(140%);
-  backdrop-filter: blur(11px) saturate(140%);
-  border: 1px solid #fff0c750;
-  border-radius: 24px;
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(142%);
+  backdrop-filter: blur(var(--blur)) saturate(142%);
+  border-radius: 28px;
   margin-bottom: 18px;
   box-shadow:
     inset 0 1px 0 #fffce931,
@@ -81,7 +84,8 @@ section {
   inset: 0;
   background:
     linear-gradient(90deg, #061d1fea, #071d1e8a 39%, transparent 64%),
-    var(--painting) center 33% / cover;
+    var(--painting) center 33% / cover,
+    var(--preview, none) center 33% / cover;
 }
 .hero::after {
   background: radial-gradient(ellipse 28% 68% at 70% 40%, #ffe5a13a, transparent);
@@ -145,7 +149,8 @@ li::marker {
   .hero::before {
     background:
       linear-gradient(transparent 22vw, #081e2096 48vw, #081e20 58vw, #081e20ad),
-      var(--painting) 75% top / auto 58vw no-repeat;
+      var(--painting) 75% top / auto 58vw no-repeat,
+      var(--preview, none) 75% top / auto 58vw no-repeat;
   }
   .hero p {
     max-width: none;
@@ -159,5 +164,89 @@ li::marker {
 @media (prefers-reduced-transparency: reduce) {
   section {
     background: #0c2828;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+nav button,
+.adjust {
+  font:
+    600 14px 'PingFang SC',
+    'Microsoft Yahei',
+    sans-serif;
+  color: #fff0d2;
+  min-height: 44px;
+  border: none;
+  cursor: pointer;
+  background: none;
+}
+nav button {
+  min-width: 44px;
+  padding: 0 6px;
+}
+nav button:hover {
+  color: #ffd17e;
+}
+.tune,
+.adjust {
+  border-radius: 28px;
+  padding: 0 16px;
+  background: linear-gradient(132deg, #f9fffc28, transparent 56%, #fff9df10), rgba(5, 27, 29, var(--alpha));
+  box-shadow:
+    inset 0 1px 1px #fffff67d,
+    inset 0 -1px 2px #eaffff42,
+    0 6px 18px #06141622;
+  backdrop-filter: blur(var(--blur)) saturate(142%);
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(142%);
+}
+.adjust:not([hidden]) {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  cursor: initial;
+  gap: 8px;
+  padding: 0 8px 0 14px;
+}
+.adjust input {
+  width: 0;
+  min-width: 48px;
+  flex: 1;
+  height: 38px;
+  margin: 0 4px;
+  cursor: pointer;
+  accent-color: #ffda98;
+}
+.adjust label {
+  font-size: 13px;
+}
+.adjust output {
+  display: inline-block;
+  min-width: 42px;
+  color: #ffdfa4;
+  font-variant-numeric: tabular-nums;
+}
+nav.editing > :is(a, .tune) {
+  display: none;
+}
+@media (max-width: 470px) {
+  .adjust label {
+    text-align: center;
+  }
+  .adjust output {
+    display: block;
+  }
+  .adjust:not([hidden]) {
+    gap: 4px;
+  }
+  nav a {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .tune,
+  .adjust {
+    display: none !important;
   }
 }

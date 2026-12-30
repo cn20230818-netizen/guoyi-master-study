@@ -2,7 +2,6 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import {
   AccessibilityInfo,
   AppState,
-  Image,
   Modal,
   Platform,
   Pressable,
@@ -13,7 +12,8 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { glass, Icon, murals, serif } from './art';
+import { Frost, glass, Icon, liquid, MuralImage, serif } from './art';
+import { Surface, useGlass } from './Transparency';
 import { paintings } from './scenes';
 import Atmosphere from './Atmosphere';
 import { Cloud, Lotus } from './Ornaments';
@@ -36,6 +36,7 @@ export function PaintingProvider({ scene, children }) {
   const [paused, setPaused] = useState(readPaused);
   const [reduced, setReduced] = useState(true);
   const [foreground, setForeground] = useState(true);
+  const { solid } = useGlass();
   const [viewing, setViewing] = useState(null);
   const toggle = () => {
     setPaused(!paused);
@@ -66,10 +67,13 @@ export function PaintingProvider({ scene, children }) {
       const control = event.target.closest?.(
         '[role="button"],[role="tab"],[role="link"],[role="radio"],[role="checkbox"]',
       );
-      if (!control) return;
-      const rect = control.getBoundingClientRect();
-      control.style.setProperty('--glint-x', event.clientX - rect.left + 'px');
-      control.style.setProperty('--glint-y', event.clientY - rect.top + 'px');
+      const lens = event.target.closest?.('[data-liquid]');
+      for (const node of new Set([lens, control])) {
+        if (!node) continue;
+        const rect = node.getBoundingClientRect();
+        node.style.setProperty('--glint-x', event.clientX - rect.left + 'px');
+        node.style.setProperty('--glint-y', event.clientY - rect.top + 'px');
+      }
     };
     document.addEventListener('pointermove', glint, { passive: true });
     return () => document.removeEventListener('pointermove', glint);
@@ -78,7 +82,15 @@ export function PaintingProvider({ scene, children }) {
   const moving = !paused && !reduced && foreground;
   return (
     <Scene.Provider
-      value={{ scene, toggle, paused, reduced, open: () => setViewing(scene), moving: moving && !viewing }}
+      value={{
+        scene,
+        toggle,
+        paused,
+        reduced,
+        solid,
+        open: () => setViewing(scene),
+        moving: moving && !viewing,
+      }}
     >
       {children}
       {viewing && <Gallery key={viewing} start={viewing} close={() => setViewing(null)} moving={moving} />}
@@ -86,14 +98,22 @@ export function PaintingProvider({ scene, children }) {
   );
 }
 
-function Tool({ icon, label, onPress, text, small }) {
+function Tool({ icon, label, onPress, text, small, standalone }) {
+  const { material, solid } = useGlass();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      {...(standalone ? liquid : {})}
       onPress={onPress}
-      style={({ hovered, pressed }) => [s.tool, small && s.compact, (hovered || pressed) && s.hover]}
+      style={({ hovered, pressed }) => [
+        s.tool,
+        standalone && [s.lens, glass, material],
+        small && s.compact,
+        (hovered || pressed) && s.hover,
+      ]}
     >
+      {standalone && !solid && <Frost radius={24} />}
       {icon && <Icon name={icon} size={small ? 17 : 20} color="#fff3d8" />}
       {text && <Text style={s.label}>{text}</Text>}
     </Pressable>
@@ -118,7 +138,7 @@ export function PaintingTools() {
   const { open, scene } = useScene();
   const small = useWindowDimensions().width < 720 && scene !== 'pipa';
   return (
-    <View style={[s.tools, small && { right: undefined, left: 12 }]}>
+    <Surface radius={24} style={[s.lens, s.tools, small ? { left: 14 } : { right: 14 }]}>
       <MotionButton small />
       <Tool
         small
@@ -127,7 +147,7 @@ export function PaintingTools() {
         label={'赏画 · ' + paintings[scene].title}
         onPress={open}
       />
-    </View>
+    </Surface>
   );
 }
 
@@ -179,7 +199,7 @@ function Miniatures({ index, change }) {
             style={[s.mini, !offset && s.current]}
             onPress={() => change(offset)}
           >
-            <Image accessible={false} source={murals[id]} style={s.detail} />
+            <MuralImage accessible={false} id={id} size="thumb" style={s.detail} />
           </Pressable>
         );
       })}
@@ -224,7 +244,7 @@ function Gallery({ start, close, moving }) {
   };
   const picture = (
     <View style={{ width: w, height: h, overflow: 'hidden' }}>
-      <Image source={murals[id]} resizeMode="contain" accessibilityLabel={info.alt} style={s.image} />
+      <MuralImage id={id} resizeMode="contain" accessibilityLabel={info.alt} style={s.image} />
       <Atmosphere moving={moving} scene={id} />
     </View>
   );
@@ -232,9 +252,10 @@ function Gallery({ start, close, moving }) {
     <Modal transparent visible onRequestClose={close} accessibilityLabel="敦煌画卷">
       <SafeAreaView style={s.overlay}>
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
-          <Image
+          <MuralImage
             accessible={false}
-            source={murals[id]}
+            id={id}
+            size="thumb"
             blurRadius={20}
             style={[s.image, { opacity: 0.24 }]}
           />
@@ -262,7 +283,7 @@ function Gallery({ start, close, moving }) {
           <Text style={s.count}>
             {String(index + 1).padStart(2, '0')} / {ids.length}
           </Text>
-          <Tool icon="close" label="关闭画卷" onPress={close} />
+          <Tool standalone icon="close" label="关闭画卷" onPress={close} />
         </View>
         <View
           style={s.stage}
@@ -315,7 +336,7 @@ function Gallery({ start, close, moving }) {
           )}
           {!wide && <Text style={s.caption}>{info.alt}</Text>}
           {showStrip && <Miniatures index={index} change={change} />}
-          <View style={s.controls}>
+          <Surface radius={28} style={[s.lens, s.controls]}>
             <Tool icon="left" label="上一幅" onPress={() => change(-1)} />
             <MotionButton />
             <Tool
@@ -325,7 +346,7 @@ function Gallery({ start, close, moving }) {
               onPress={() => setZoom(!zoom)}
             />
             <Tool icon="right" label="下一幅" onPress={() => change(1)} />
-          </View>
+          </Surface>
         </View>
       </SafeAreaView>
     </Modal>
@@ -334,14 +355,11 @@ function Gallery({ start, close, moving }) {
 
 const row = { flexDirection: 'row', alignItems: 'center', gap: 10 };
 const s = StyleSheet.create({
-  tools: { ...row, gap: 7, position: 'absolute', top: 12, right: 12 },
+  tools: { ...row, gap: 0, position: 'absolute', top: 14 },
+  lens: { overflow: 'hidden', borderRadius: 32 },
   tool: {
-    ...glass,
     ...row,
-    backgroundColor: 'rgba(10,30,30,.56)',
-    borderColor: '#fff2cc68',
-    borderWidth: 1,
-    borderRadius: 40,
+    borderRadius: 32,
     justifyContent: 'center',
     gap: 6,
     minHeight: 46,
@@ -350,7 +368,7 @@ const s = StyleSheet.create({
   },
   compact: { minHeight: 44, minWidth: 44, paddingHorizontal: 10 },
   label: { color: '#fff2d6', fontFamily: serif, fontWeight: '700', fontSize: 14 },
-  hover: { backgroundColor: 'rgba(85,74,45,.8)' },
+  hover: { backgroundColor: 'rgba(255,237,186,.16)' },
   overlay: { flex: 1, backgroundColor: '#041112' },
   top: { ...row, paddingHorizontal: 18, paddingVertical: 10 },
   heading: { flex: 1, fontFamily: serif, fontSize: 20, letterSpacing: 2, color: '#ffe1ad' },
@@ -361,7 +379,7 @@ const s = StyleSheet.create({
   bottom: { alignItems: 'center', gap: 12, padding: 20, paddingBottom: 28 },
   title: { fontSize: 26, letterSpacing: 5, fontFamily: serif, fontWeight: '700', color: '#ffedc9' },
   caption: { fontSize: 15, lineHeight: 24, color: '#dfdfcd', textAlign: 'center', fontFamily: serif },
-  controls: { ...row, gap: 15 },
+  controls: { ...row, gap: 6, padding: 4 },
   film: { ...row, gap: 8, marginVertical: 6, justifyContent: 'center' },
   mini: {
     width: 46,

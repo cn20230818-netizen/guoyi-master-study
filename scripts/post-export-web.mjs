@@ -1,6 +1,8 @@
 import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { exportPreviews, pagePreviews } from './mural-previews.mjs';
+import { sceneFor } from '../src/ui/scenes.js';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const dist = resolve(root, 'dist');
@@ -12,6 +14,7 @@ const sharedKeywords = '国医大师,脑病,中医,学术传承,辨证思维,张
 
 const copies = [
   ['web-static/folio.css', 'dist/folio.css'],
+  ['src/lib/transparency.js', 'dist/transparency.js'],
   ['web-static/b1828553539d3c95ec6ff1448bd0c061.txt', 'dist/b1828553539d3c95ec6ff1448bd0c061.txt'],
 ];
 
@@ -111,10 +114,17 @@ function withSpaFallback(html, page) {
 function buildRouteHtml(indexHtml, page) {
   const withMeta = injectMeta(indexHtml, page);
   const withRoute = withSpaFallback(withMeta, page);
-  return relativizeAssets(withRoute, page.prefix);
+  // Metro's deferred script can download while the browser receives the thumbnails.
+  const data = pagePreviews(previews, sceneFor(page.routePath));
+  return relativizeAssets(withRoute, page.prefix).replace(
+    '</body>',
+    '<script>window.__MURAL_PREVIEWS__=' + JSON.stringify(data) + ';</script></body>',
+  );
 }
 
 const indexPath = resolve(dist, 'index.html');
+const artwork = await readdir(resolve(dist, 'assets/assets'));
+const previews = await exportPreviews(dist, artwork);
 const rawIndexHtml = await readFile(indexPath, 'utf8');
 
 for (const [source, target] of copies) {
@@ -124,8 +134,10 @@ for (const [source, target] of copies) {
   await copyFile(sourcePath, targetPath);
 }
 
+const folio = await readFile(resolve(root, 'web-static/folio.js'), 'utf8');
+await writeFile(resolve(dist, 'folio.js'), folio.replace('../src/lib/transparency.js', './transparency.js'));
+
 // Reuse Metro's hashed gallery assets on the two standalone pages.
-const artwork = await readdir(resolve(dist, 'assets/assets'));
 for (const [page, id] of [
   ['privacy-policy', 'lantern'],
   ['support', 'goose'],
@@ -133,7 +145,9 @@ for (const [page, id] of [
   const file = artwork.find((name) => name.startsWith(id + '.') && name.endsWith('.jpg'));
   if (!file) throw new Error('Missing artwork for ' + page);
   const source = await readFile(resolve(root, 'web-static', page + '.html'), 'utf8');
-  const html = source.replace('../assets/' + id + '.jpg', './assets/assets/' + file);
+  const html = source
+    .replace('../assets/' + id + '.jpg', './assets/assets/' + file)
+    .replace('--painting:', '--preview: url("' + previews[id].hero + '"); --painting:');
   await writeFile(resolve(dist, page + '.html'), html);
 }
 

@@ -22,12 +22,14 @@ import {
 } from './src/lib/engine';
 
 import { Frontispiece, Lineages, Navigation } from './src/ui/Pavilion';
-import { Frost, glass, Icon, serif } from './src/ui/art';
+import { Frost, glass, Icon, liquid, serif } from './src/ui/art';
 import { Backdrop, ChapterHeader, Kicker, MuralHeader } from './src/ui/Mural';
 import { PaintingProvider } from './src/ui/Gallery';
 import { sceneFor } from './src/ui/scenes';
-import { BackToTop, ChapterRule, Colophon } from './src/ui/Ornaments';
+import { ChapterRule, Colophon } from './src/ui/Ornaments';
+import { GlassProvider, Surface, useGlass } from './src/ui/Transparency';
 import { Shelf } from './src/ui/Library';
+import { ReadingProvider, ReferenceActions } from './src/ui/Reading';
 import { sourceKind } from './src/lib/library';
 
 const fontStacks = {
@@ -393,29 +395,33 @@ function App() {
     await Linking.openURL(url);
   };
 
-  const renderEvidenceCards = (sourceList) => (
-    <View style={styles.evidenceGrid}>
-      {sourceList.map((source) => {
+  const renderEvidenceCards = (sourceList, standalone = false) => (
+    <Surface plain={!standalone} style={[styles.evidenceGrid, standalone && styles.secondaryPanel]}>
+      {sourceList.map((source, index) => {
         const kind = sourceKind(source);
         return (
-          <Pressable
-            accessibilityRole="link"
-            key={`${source.title}-${source.url}`}
-            style={styles.evidenceCard}
-            onPress={() => openExternal(source.url)}
-          >
-            <View style={styles.evidenceTagRow}>
-              <Text style={styles.evidenceTypeTag}>{kind}</Text>
-              {source.added && <Text style={styles.evidenceUsageTag}>新入馆藏</Text>}
-            </View>
-            <Text style={styles.evidenceTitle}>{source.title}</Text>
-            {!!source.citation && <Text style={styles.evidenceNote}>{source.citation}</Text>}
-            <Text style={styles.evidenceNote}>{source.note}</Text>
-            <Text style={styles.evidenceLink}>查看来源 ↗</Text>
-          </Pressable>
+          <View key={source.url} style={index > 0 && styles.rule}>
+            <Pressable
+              accessibilityRole="link"
+              style={styles.evidenceCard}
+              onPress={() => openExternal(source.url)}
+            >
+              <View style={styles.evidenceTagRow}>
+                <Text style={styles.evidenceTypeTag}>{kind}</Text>
+                {source.added && <Text style={styles.evidenceUsageTag}>新入馆藏</Text>}
+              </View>
+              <Text style={styles.evidenceTitle}>{source.title}</Text>
+              {!!source.citation && <Text style={styles.evidenceNote}>{source.citation}</Text>}
+              <Text style={styles.evidenceNote}>{source.note}</Text>
+              <Text style={styles.evidenceLink}>查看来源 ↗</Text>
+            </Pressable>
+            {result?.type !== 'emergency' || path !== '/study' ? (
+              <ReferenceActions item={{ ...source, kind }} />
+            ) : null}
+          </View>
         );
       })}
-    </View>
+    </Surface>
   );
 
   const renderFormulaPanel = (formula) => {
@@ -439,7 +445,7 @@ function App() {
     const literatureCases = formula.literatureCases || [];
 
     return (
-      <View style={styles.primaryPanel}>
+      <Surface style={styles.primaryPanel}>
         <Text style={styles.panelEyebrow}>公开原案层</Text>
         <Text style={styles.primaryPanelTitle}>{currentKind.heading}</Text>
         <Text style={styles.primaryPanelText}>{currentKind.subheading}</Text>
@@ -448,12 +454,10 @@ function App() {
         {isCase ? (
           <View style={styles.warningCard}>
             <Text style={styles.warningText}>以下为公开医案原案摘录，仅供文献学习，不对应当前真实个体。</Text>
-            <Pressable
-              style={styles.secondaryButton}
+            <SecondaryButton
+              text={formulaExpanded ? '收起原案' : '展开原案摘录'}
               onPress={() => setFormulaExpanded((current) => !current)}
-            >
-              <Text style={styles.secondaryButtonText}>{formulaExpanded ? '收起原案' : '展开原案摘录'}</Text>
-            </Pressable>
+            />
           </View>
         ) : null}
 
@@ -543,13 +547,12 @@ function App() {
                       </View>
                     ) : null}
                   </View>
-                  <View style={styles.literatureScrollFoot} />
                 </View>
               ))}
             </View>
           </View>
         ) : null}
-      </View>
+      </Surface>
     );
   };
 
@@ -585,8 +588,11 @@ function App() {
               style={[styles.optionCard, answers.module === option.id && styles.optionCardSelected]}
               onPress={() => updateSingleValue('module', option.id)}
             >
-              <Text style={styles.optionTitle}>{option.label}</Text>
-              <Text style={styles.optionMeta}>{option.note}</Text>
+              <ChoiceMark selected={answers.module === option.id} />
+              <View style={styles.optionCopy}>
+                <Text style={styles.optionTitle}>{option.label}</Text>
+                <Text style={styles.optionMeta}>{option.note}</Text>
+              </View>
             </Pressable>
           ))}
         </View>
@@ -605,8 +611,11 @@ function App() {
               style={[styles.optionCard, answers.phase === option.id && styles.optionCardSelected]}
               onPress={() => updateSingleValue('phase', option.id)}
             >
-              <Text style={styles.optionTitle}>{option.label}</Text>
-              <Text style={styles.optionMeta}>{option.note}</Text>
+              <ChoiceMark selected={answers.phase === option.id} />
+              <View style={styles.optionCopy}>
+                <Text style={styles.optionTitle}>{option.label}</Text>
+                <Text style={styles.optionMeta}>{option.note}</Text>
+              </View>
             </Pressable>
           ))}
         </View>
@@ -669,19 +678,19 @@ function App() {
   const renderStudyResult = () => {
     if (!result) {
       return (
-        <View style={styles.secondaryPanel}>
+        <Surface style={styles.secondaryPanel}>
           <Text style={styles.panelEyebrow}>结果预位</Text>
           <Text style={styles.secondaryPanelTitle}>终观病机与方义</Text>
           <Text style={styles.secondaryPanelText}>
             完成五步之后，这里会按“结论—推理—治法—原案—证据”的层级展开学术路径。
           </Text>
-        </View>
+        </Surface>
       );
     }
 
     if (result.type === 'emergency') {
       return (
-        <View style={styles.primaryPanel}>
+        <Surface style={styles.primaryPanel}>
           <Text style={styles.panelEyebrow}>危候分流</Text>
           <Text accessibilityRole="header" role="heading" aria-level={1} style={styles.primaryPanelTitle}>
             先行急重分流
@@ -695,7 +704,7 @@ function App() {
             </Text>
           ))}
           {renderEvidenceCards(result.evidence)}
-        </View>
+        </Surface>
       );
     }
 
@@ -711,7 +720,7 @@ function App() {
           title="学术路径"
           description={studyMaster.doctrine}
         />
-        <View style={styles.primaryPanel}>
+        <Surface style={styles.primaryPanel}>
           <Text style={styles.panelEyebrow}>结论</Text>
           <Text style={styles.primaryPanelTitle}>{copy.heading}</Text>
           <Text style={styles.primaryPanelText}>{copy.subheading}</Text>
@@ -720,9 +729,9 @@ function App() {
             <Tag text={copy.phaseLabel} />
             <Tag text={best.therapeutic} />
           </View>
-        </View>
+        </Surface>
 
-        <View style={styles.secondaryPanel}>
+        <Surface style={styles.secondaryPanel}>
           <Text style={styles.panelEyebrow}>推理链</Text>
           <Text style={styles.secondaryPanelTitle}>辨证推理过程</Text>
           {copy.reasoning.map((item) => (
@@ -734,16 +743,16 @@ function App() {
           <View style={styles.warningCard}>
             <Text style={styles.warningText}>{copy.completeness}</Text>
           </View>
-        </View>
+        </Surface>
 
-        <View style={styles.secondaryPanel}>
+        <Surface style={styles.secondaryPanel}>
           <Text style={styles.panelEyebrow}>学术解释</Text>
           <Text style={styles.secondaryPanelTitle}>这一家为何这样看</Text>
           <Text style={styles.secondaryPanelText}>{studyMaster.academicInterpretation}</Text>
           <Text style={styles.secondaryPanelText}>{best.narrative}</Text>
-        </View>
+        </Surface>
 
-        <View style={styles.secondaryPanel}>
+        <Surface style={styles.secondaryPanel}>
           <Text style={styles.panelEyebrow}>治法骨架</Text>
           <Text style={styles.secondaryPanelTitle}>治法与方义</Text>
           <Text style={styles.secondaryPanelText}>治法主轴：{best.therapeutic}</Text>
@@ -751,25 +760,25 @@ function App() {
             方义核心：{buildFormulaMeaning(studyMaster, best, copy)}
           </Text>
           <Text style={styles.secondaryPanelText}>学习提示：{copy.completeness}</Text>
-        </View>
+        </Surface>
 
         {renderFormulaPanel(best.resolvedFormula || best.formula)}
 
         {alternative ? (
-          <View style={styles.secondaryPanel}>
+          <Surface style={styles.secondaryPanel}>
             <Text style={styles.panelEyebrow}>备选路径</Text>
             <Text style={styles.secondaryPanelTitle}>若补足资料，还可对照此路</Text>
             <Text style={styles.secondaryPanelText}>
               若后续补充舌脉、寒热、情志、二便、既往史与诱因，还可与 {alternative.label} 进一步比较。
             </Text>
-          </View>
+          </Surface>
         ) : null}
 
-        <View style={styles.secondaryPanel}>
+        <Surface style={styles.secondaryPanel}>
           <Text style={styles.panelEyebrow}>证据来源</Text>
           <Text style={styles.secondaryPanelTitle}>学脉延伸阅读</Text>
           {renderEvidenceCards(studyMaster.sources)}
-        </View>
+        </Surface>
       </View>
     );
   };
@@ -846,36 +855,41 @@ function App() {
     );
   }
 
-  const nav = <Navigation current={path} navigate={navigate} mobile={compact} />;
+  const nav = (
+    <Navigation current={path} navigate={navigate} mobile={compact} progress={progress} top={top} />
+  );
   return (
-    <PaintingProvider scene={sceneFor(path, stepIndex, result?.type)}>
-      <SafeAreaView style={styles.safeArea}>
-        <StatusBar barStyle="light-content" />
-        <View style={styles.appShell}>
-          <Backdrop />
-          {!compact && nav}
-          <ScrollView
-            ref={scroll}
-            testID="page-scroll"
-            keyboardShouldPersistTaps="handled"
-            onScroll={(event) => progress.current?.update(event.nativeEvent)}
-            scrollEventThrottle={80}
-            contentContainerStyle={[
-              styles.pageScroll,
-              isMobile && styles.pageScrollMobile,
-              compact && styles.dockSpace,
-            ]}
-          >
-            <View role={web ? 'main' : undefined} style={path === '/study' && styles.studyWidth}>
-              {renderPage()}
+    <GlassProvider>
+      <PaintingProvider scene={sceneFor(path, stepIndex, result?.type)}>
+        <ReadingProvider>
+          <SafeAreaView style={styles.safeArea}>
+            <StatusBar barStyle="light-content" />
+            <View style={styles.appShell}>
+              <Backdrop />
+              {!compact && nav}
+              <ScrollView
+                ref={scroll}
+                testID="page-scroll"
+                keyboardShouldPersistTaps="handled"
+                onScroll={(event) => progress.current?.update(event.nativeEvent)}
+                scrollEventThrottle={80}
+                contentContainerStyle={[
+                  styles.pageScroll,
+                  isMobile && styles.pageScrollMobile,
+                  compact && styles.dockSpace,
+                ]}
+              >
+                <View role={web ? 'main' : undefined} style={path === '/study' && styles.studyWidth}>
+                  {renderPage()}
+                </View>
+                <SiteFooter navigate={navigate} openExternal={openExternal} />
+              </ScrollView>
+              {compact && nav}
             </View>
-            <SiteFooter navigate={navigate} openExternal={openExternal} />
-          </ScrollView>
-          <BackToTop ref={progress} compact={compact} top={top} />
-          {compact && nav}
-        </View>
-      </SafeAreaView>
-    </PaintingProvider>
+          </SafeAreaView>
+        </ReadingProvider>
+      </PaintingProvider>
+    </GlassProvider>
   );
 }
 
@@ -894,7 +908,7 @@ function MasterDetailPage({ masterId, isWide, isTablet, navigateToStudyWithMaste
       <View style={[styles.scrollColumns, isWide && styles.scrollColumnsWide]}>
         <View style={styles.columnMain}>
           <SectionHeading title="学术主轴" />
-          <View style={styles.secondaryPanel}>
+          <Surface style={styles.secondaryPanel}>
             {master.detailIntro.map((paragraph) => (
               <Text key={paragraph} style={styles.secondaryPanelText}>
                 {paragraph}
@@ -905,10 +919,10 @@ function MasterDetailPage({ masterId, isWide, isTablet, navigateToStudyWithMaste
                 • {item}
               </Text>
             ))}
-          </View>
+          </Surface>
 
           <SectionHeading title="研读提要" />
-          <View style={[styles.dualGrid, isTablet && styles.dualGridWide]}>
+          <Surface style={[styles.dualGrid, isTablet && styles.dualGridWide]}>
             {master.paperDigests.map((item, index) => (
               <GuideCard
                 key={`${master.id}-${index}`}
@@ -917,33 +931,31 @@ function MasterDetailPage({ masterId, isWide, isTablet, navigateToStudyWithMaste
                 text={item}
               />
             ))}
-          </View>
+          </Surface>
 
           <SectionHeading title="辨证要点" />
-          <View style={[styles.dualGrid, isTablet && styles.dualGridWide]}>
+          <Surface style={[styles.dualGrid, isTablet && styles.dualGridWide]}>
             {master.essence.map((item) => (
               <FeatureCard key={item.title} title={item.title} text={item.text} />
             ))}
-          </View>
+          </Surface>
 
           <SectionHeading title="学习提示" />
-          <View style={styles.secondaryPanel}>
+          <Surface style={styles.secondaryPanel}>
             <Text style={styles.secondaryPanelText}>{master.learningTip}</Text>
-          </View>
+          </Surface>
         </View>
 
         <View style={styles.columnSide}>
           <SectionHeading title="代表病门" />
-          <View style={styles.secondaryPanel}>
-            <View style={styles.tagRow}>
-              {master.signatureTopics.map((item) => (
-                <Tag key={item} accent={accent} text={item} />
-              ))}
-            </View>
+          <View style={styles.tagRow}>
+            {master.signatureTopics.map((item) => (
+              <Tag key={item} accent={accent} text={item} />
+            ))}
           </View>
 
           <SectionHeading title="可继续回看的公开资料" />
-          {renderEvidenceCards(master.sources)}
+          {renderEvidenceCards(master.sources, true)}
         </View>
       </View>
     </View>
@@ -978,19 +990,19 @@ function StudyPage({
               accessibilityRole="button"
               aria-pressed={id === studyMasterId}
               accessibilityState={{ selected: id === studyMasterId }}
-              style={[styles.masterSwitchCard, id === studyMasterId && styles.masterSwitchCardActive]}
+              style={styles.masterSwitchCard}
               onPress={() => switchStudyMaster(id)}
             >
               <Text style={[styles.masterSwitchName, id === studyMasterId && styles.masterSwitchNameActive]}>
                 {masters[id].name}
               </Text>
+              {id === studyMasterId && <View style={styles.masterSwitchMark} />}
             </Pressable>
           ))}
         </View>
         <Text style={styles.studyDoctrine}>{master.doctrine}</Text>
       </MuralHeader>
-      <View style={[styles.primaryPanel, isMobile && styles.primaryPanelMobile]}>
-        <Frost intensity={19} />
+      <Surface style={[styles.primaryPanel, isMobile && styles.primaryPanelMobile]}>
         <View style={[styles.stepHeaderRow, isMobile && styles.stepHeaderRowMobile]}>
           <View style={styles.stepSeal}>
             <Text style={styles.stepSealText}>{`0${stepIndex + 1}`.slice(-2)}</Text>
@@ -1004,14 +1016,16 @@ function StudyPage({
           </View>
         </View>
 
-        <View style={styles.progressRow}>
-          <Text style={styles.progressText}>
-            {stepIndex + 1} / {studySteps.length}
-          </Text>
-          <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: `${progress}%` }]} />
+        {isMobile && (
+          <View style={styles.progressRow}>
+            <Text style={styles.progressText}>
+              {stepIndex + 1} / {studySteps.length}
+            </Text>
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${progress}%` }]} />
+            </View>
           </View>
-        </View>
+        )}
 
         {!isMobile && (
           <View style={styles.stepRail}>
@@ -1031,9 +1045,13 @@ function StudyPage({
                     complete && styles.stepChipComplete,
                   ]}
                 >
-                  <Text style={[styles.stepChipNumber, (active || complete) && styles.stepChipNumberActive]}>
-                    {`0${index + 1}`.slice(-2)}
-                  </Text>
+                  {complete ? (
+                    <Icon name="check" size={16} color="#baf1df" />
+                  ) : (
+                    <Text style={[styles.stepChipNumber, active && styles.stepChipNumberActive]}>
+                      {`0${index + 1}`.slice(-2)}
+                    </Text>
+                  )}
                   <Text style={[styles.stepChipText, active && styles.stepChipTextActive]}>{step.nav}</Text>
                 </Pressable>
               );
@@ -1067,7 +1085,7 @@ function StudyPage({
           </View>
         </View>
         <Text style={styles.inlineNote}>仅作学习性病机归类，不构成临床处方建议。</Text>
-      </View>
+      </Surface>
     </View>
   );
 }
@@ -1082,7 +1100,7 @@ function MethodPage({ isWide, navigate }) {
         description="本站依据公开可核验资料，对三位国医大师脑病相关学术内容进行整理。"
       />
 
-      <View style={styles.secondaryPanel}>
+      <Surface style={styles.secondaryPanel}>
         <Text style={styles.secondaryPanelTitle}>怎样读这份馆藏</Text>
         <Text style={styles.secondaryPanelText}>
           公开医案记录个别病例，经验总结反映医家观点。查阅时请区分论文摘要、目录题录和原始医案，留意研究对象与疾病阶段。
@@ -1093,17 +1111,17 @@ function MethodPage({ isWide, navigate }) {
         <Text style={styles.secondaryPanelText}>
           研习仅供教学。出现急性偏瘫、意识障碍、持续抽搐、爆炸样头痛等情况，请立即就医。
         </Text>
-      </View>
+      </Surface>
 
-      <View style={[styles.methodPreviewGrid, isWide && styles.methodPreviewGridWide]}>
+      <Surface style={[styles.methodPreviewGrid, isWide && styles.methodPreviewGridWide]}>
         {researchCards.map((item) => (
           <MethodCard key={item.title} title={item.title} items={item.body} />
         ))}
-      </View>
+      </Surface>
 
       <LiteratureWatchPanel limit={6} />
 
-      <View style={styles.secondaryPanel}>
+      <Surface style={styles.secondaryPanel}>
         <Text style={styles.secondaryPanelTitle}>研习次第</Text>
         {homeGuideCards.map((item) => (
           <View key={item.step} style={styles.pathwayListItem}>
@@ -1113,12 +1131,12 @@ function MethodPage({ isWide, navigate }) {
             <Text style={styles.pathwayText}>{item.text}</Text>
           </View>
         ))}
-      </View>
+      </Surface>
 
-      <View style={styles.secondaryPanel}>
+      <Surface style={styles.secondaryPanel}>
         <Text style={styles.secondaryPanelTitle}>版权说明</Text>
         <Text style={styles.secondaryPanelText}>{copyrightNotice}</Text>
-      </View>
+      </Surface>
 
       <View style={styles.buttonRow}>
         <SecondaryButton text="查阅文献阁" onPress={() => navigate('/library')} />
@@ -1132,7 +1150,7 @@ function MethodPage({ isWide, navigate }) {
 function NotFoundPage({ navigate }) {
   return (
     <View style={styles.pageStack}>
-      <View style={styles.secondaryPanel}>
+      <Surface style={styles.secondaryPanel}>
         <Text accessibilityRole="header" role="heading" aria-level={1} style={styles.secondaryPanelTitle}>
           未找到此卷
         </Text>
@@ -1143,7 +1161,7 @@ function NotFoundPage({ navigate }) {
           <SecondaryButton text="返回首页" onPress={() => navigate('/')} />
           <PrimaryButton text="继续研习" onPress={() => navigate('/study')} />
         </View>
-      </View>
+      </Surface>
     </View>
   );
 }
@@ -1168,13 +1186,16 @@ function PrimaryButton({ text, onPress }) {
 }
 
 function SecondaryButton({ text, onPress, disabled = false }) {
+  const { material, solid } = useGlass();
   return (
     <Pressable
       accessibilityRole="button"
-      style={[styles.secondaryButton, disabled && styles.secondaryButtonDisabled]}
+      style={[styles.secondaryButton, material, disabled && styles.secondaryButtonDisabled]}
       onPress={onPress}
       disabled={disabled}
+      {...liquid}
     >
+      {!disabled && !solid && <Frost radius={25} />}
       <Text style={[styles.secondaryButtonText, disabled && styles.secondaryButtonTextDisabled]}>{text}</Text>
     </Pressable>
   );
@@ -1182,7 +1203,8 @@ function SecondaryButton({ text, onPress, disabled = false }) {
 
 function Tag({ text, accent }) {
   return (
-    <View style={[styles.tag, accent && { borderColor: accent }]}>
+    <View style={styles.tag}>
+      <View style={[styles.topicDot, accent && { backgroundColor: accent }]} />
       <Text style={[styles.tagText, accent && { color: accent }]}>{text}</Text>
     </View>
   );
@@ -1224,7 +1246,7 @@ function LiteratureWatchPanel({ limit = 6 }) {
   const visibleItems = literatureWatch.items.slice(0, limit);
 
   return (
-    <View style={styles.secondaryPanel}>
+    <Surface style={styles.secondaryPanel}>
       <Text style={styles.panelEyebrow}>自动追踪</Text>
       <Text style={styles.secondaryPanelTitle}>公开线索 · 待复核</Text>
       <Text style={styles.secondaryPanelText}>{literatureWatch.note}</Text>
@@ -1261,7 +1283,7 @@ function LiteratureWatchPanel({ limit = 6 }) {
           ))}
         </View>
       )}
-    </View>
+    </Surface>
   );
 }
 
@@ -1276,6 +1298,14 @@ function DualColumnCard({ leftTitle, rightTitle, leftContent, rightContent }) {
         <Text style={styles.dualColumnTitle}>{rightTitle}</Text>
         {rightContent}
       </View>
+    </View>
+  );
+}
+
+function ChoiceMark({ selected }) {
+  return (
+    <View style={[styles.check, selected && styles.checked]} pointerEvents="none">
+      {selected && <Icon name="check" size={15} color="#0a302c" />}
     </View>
   );
 }
@@ -1295,6 +1325,7 @@ function ChipGrid({ options, values, onPress }) {
             style={[styles.choiceChip, selected && styles.choiceChipSelected]}
             onPress={() => onPress(label)}
           >
+            <ChoiceMark selected={selected} />
             <Text style={[styles.choiceChipText, selected && styles.choiceChipTextSelected]}>{label}</Text>
           </Pressable>
         );
@@ -1347,15 +1378,10 @@ function SiteFooter({ navigate, openExternal }) {
 
 const colors = {
   bg: '#081e1d',
-  bgRaised: 'rgba(9,34,35,.45)',
-  card: 'rgba(7,31,32,.50)',
-  cardSoft: 'rgba(12,36,37,.42)',
-  cardLight: '#f3cd91',
-  line: 'rgba(243,238,208,.31)',
-  gold: '#f5ce90',
-  goldSoft: '#ac946b',
+  line: 'rgba(243,238,208,.24)',
+  gold: '#ffdaa1',
   ink: '#fff1d8',
-  inkSoft: '#ebecdf',
+  inkSoft: '#f2f3e8',
   red: '#ffb99a',
   jade: '#aadfcd',
   blue: '#a7cdd3',
@@ -1379,9 +1405,7 @@ const styles = StyleSheet.create({
     gap: 28,
   },
   pageScrollMobile: { paddingHorizontal: 14, paddingTop: 16 },
-  dockSpace: {
-    paddingBottom: Platform.OS === 'web' ? 'calc(110px + env(safe-area-inset-bottom, 0px))' : 116,
-  },
+  dockSpace: { paddingBottom: 42 },
   studyWidth: { width: '100%', maxWidth: 900, alignSelf: 'center' },
   pageStack: {
     gap: 24,
@@ -1409,15 +1433,13 @@ const styles = StyleSheet.create({
   },
   secondaryButton: {
     ...glass,
+    overflow: 'hidden',
     alignItems: 'center',
     minHeight: 48,
     justifyContent: 'center',
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderRadius: 25,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: '#0a28295c',
   },
   secondaryButtonDisabled: {
     opacity: 0.45,
@@ -1439,16 +1461,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontFamily: fontStacks.serif,
   },
-  featureCard: {
-    ...glass,
-    flex: 1,
-    backgroundColor: colors.bgRaised,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 21,
-    padding: 20,
-    gap: 10,
-  },
+  featureCard: { flexGrow: 1, minWidth: 205, padding: 8, gap: 8 },
   featureTitle: {
     color: colors.ink,
     fontSize: 20,
@@ -1461,44 +1474,22 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     fontFamily: fontStacks.sans,
   },
-  tagRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  tag: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.cardSoft,
-  },
+  tagRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 10 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 4, maxWidth: '100%' },
+  topicDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: colors.gold },
   tagText: {
+    flexShrink: 1,
     color: colors.inkSoft,
     fontSize: 13,
     fontWeight: '700',
     fontFamily: fontStacks.sans,
   },
-  methodPreviewGrid: {
-    gap: 16,
-  },
+  methodPreviewGrid: { borderRadius: 26, padding: 14, gap: 8 },
   methodPreviewGridWide: {
     flexDirection: 'row',
     flexWrap: 'wrap',
   },
-  methodCard: {
-    ...glass,
-    flexGrow: 1,
-    flexBasis: 'auto',
-    minWidth: 220,
-    backgroundColor: colors.bgRaised,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 21,
-    padding: 18,
-    gap: 8,
-  },
+  methodCard: { flexGrow: 1, flexBasis: 'auto', minWidth: 200, padding: 10, gap: 10 },
   methodCardTitle: {
     color: colors.ink,
     fontSize: 18,
@@ -1527,24 +1518,16 @@ const styles = StyleSheet.create({
     gap: 22,
   },
   secondaryPanel: {
-    ...glass,
     overflow: 'hidden',
-    backgroundColor: colors.bgRaised,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 21,
-    padding: 20,
-    gap: 14,
+    borderRadius: 26,
+    padding: 21,
+    gap: 15,
   },
   primaryPanel: {
     overflow: 'hidden',
-    ...glass,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.goldSoft,
-    borderRadius: 18,
-    padding: 22,
-    gap: 16,
+    borderRadius: 27,
+    padding: 25,
+    gap: 18,
   },
   primaryPanelMobile: {
     padding: 16,
@@ -1552,7 +1535,7 @@ const styles = StyleSheet.create({
   },
   panelEyebrow: {
     color: colors.gold,
-    fontSize: 12,
+    fontSize: 13,
     letterSpacing: 1.8,
     textTransform: 'uppercase',
   },
@@ -1587,28 +1570,15 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     fontFamily: fontStacks.sans,
   },
-  dualGrid: {
-    gap: 14,
-  },
+  dualGrid: { borderRadius: 26, padding: 12, gap: 10 },
   dualGridWide: {
     flexDirection: 'row',
     flexWrap: 'wrap',
   },
-  guideCard: {
-    ...glass,
-    flexGrow: 1,
-    flexBasis: 'auto',
-    minWidth: 220,
-    backgroundColor: colors.cardSoft,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 21,
-    padding: 18,
-    gap: 8,
-  },
+  guideCard: { flexGrow: 1, flexBasis: 'auto', minWidth: 205, padding: 8, gap: 6 },
   guideStep: {
     color: colors.gold,
-    fontSize: 12,
+    fontSize: 13,
     letterSpacing: 1.8,
     fontWeight: '700',
     fontFamily: fontStacks.sans,
@@ -1644,21 +1614,9 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     fontFamily: fontStacks.sans,
   },
-  evidenceGrid: {
-    gap: 12,
-  },
-  evidenceCard: {
-    ...glass,
-    flexGrow: 1,
-    flexBasis: 'auto',
-    width: '100%',
-    backgroundColor: colors.cardSoft,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 14,
-    padding: 16,
-    gap: 8,
-  },
+  evidenceGrid: { gap: 10 },
+  evidenceCard: { gap: 8, paddingVertical: 5, borderRadius: 8 },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line, paddingTop: 12 },
   evidenceTagRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1698,27 +1656,29 @@ const styles = StyleSheet.create({
   masterHint: { color: '#f0e3cf', fontSize: 13 },
   studyDoctrine: { fontFamily: serif, fontSize: 16, lineHeight: 24, color: '#fff1dd' },
   masterSwitchRow: {
+    alignSelf: 'flex-start',
+    borderBottomColor: colors.line,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     width: '100%',
     maxWidth: 355,
     flexDirection: 'row',
     gap: 8,
   },
   masterSwitchCard: {
-    ...glass,
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    minHeight: 48,
-    backgroundColor: colors.cardSoft,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 14,
-    padding: 6,
-    gap: 6,
+    minHeight: 46,
+    borderRadius: 25,
   },
-  masterSwitchCardActive: {
-    borderColor: colors.gold,
-    backgroundColor: colors.cardLight,
+
+  masterSwitchMark: {
+    position: 'absolute',
+    bottom: 0,
+    height: 3,
+    width: 34,
+    borderRadius: 3,
+    backgroundColor: colors.gold,
   },
   masterSwitchName: {
     color: colors.ink,
@@ -1726,9 +1686,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontFamily: fontStacks.serif,
   },
-  masterSwitchNameActive: {
-    color: '#172b24',
-  },
+  masterSwitchNameActive: { color: colors.gold },
   stepHeaderRow: {
     flexDirection: 'row',
     gap: 14,
@@ -1742,14 +1700,12 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   stepSeal: {
-    width: 52,
-    height: 52,
-    borderRadius: 12,
+    width: 42,
+    height: 46,
+    borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#873e2a',
-    borderWidth: 1,
-    borderColor: '#dc9a6b',
+    backgroundColor: '#a2482e',
   },
   stepSealText: {
     color: colors.ink,
@@ -1768,45 +1724,25 @@ const styles = StyleSheet.create({
     width: 48,
     fontFamily: fontStacks.sans,
   },
-  progressTrack: {
-    flex: 1,
-    height: 6,
-    borderRadius: 999,
-    backgroundColor: '#1b3835',
-    overflow: 'hidden',
-  },
+  progressTrack: { flex: 1, height: 3, borderRadius: 999, backgroundColor: colors.line, overflow: 'hidden' },
   progressFill: {
     height: '100%',
     backgroundColor: colors.gold,
   },
-  stepRail: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
+  stepRail: { flexDirection: 'row' },
   stepChip: {
     flex: 1,
     justifyContent: 'center',
     minHeight: 44,
-    paddingHorizontal: 12,
     paddingVertical: 10,
-    minWidth: 112,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: colors.cardSoft,
+    gap: 7,
+    borderBottomWidth: 2,
+    borderBottomColor: colors.line,
   },
-  stepChipActive: {
-    borderColor: colors.gold,
-    backgroundColor: 'rgba(181,126,54,.31)',
-  },
-  stepChipComplete: {
-    borderColor: colors.goldSoft,
-    backgroundColor: '#19554c7d',
-  },
+  stepChipActive: { borderBottomColor: colors.gold },
+  stepChipComplete: { borderBottomColor: '#a8e4d3' },
   stepChipNumber: {
     color: colors.inkSoft,
     fontSize: 11,
@@ -1822,12 +1758,8 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontFamily: fontStacks.sans,
   },
-  stepChipTextActive: {
-    color: colors.ink,
-  },
-  stepSection: {
-    gap: 14,
-  },
+  stepChipTextActive: { color: colors.gold },
+  stepSection: { gap: 6 },
   inlineNote: {
     color: colors.inkSoft,
     fontSize: 13,
@@ -1835,18 +1767,16 @@ const styles = StyleSheet.create({
     fontFamily: fontStacks.sans,
   },
   optionCard: {
-    ...glass,
-    backgroundColor: colors.cardSoft,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 14,
-    padding: 16,
-    gap: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    borderTopColor: colors.line,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 6,
+    paddingVertical: 13,
   },
-  optionCardSelected: {
-    borderColor: colors.gold,
-    backgroundColor: 'rgba(181,126,54,.31)',
-  },
+  optionCardSelected: { backgroundColor: '#ffe8a919' },
+  optionCopy: { gap: 5, flex: 1 },
   optionTitle: {
     color: colors.ink,
     fontSize: 16,
@@ -1859,57 +1789,43 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     fontFamily: fontStacks.sans,
   },
-  dualColumnCard: {
-    gap: 12,
-  },
-  dualColumnItem: {
-    backgroundColor: colors.cardSoft,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 21,
-    padding: 16,
-    gap: 10,
-  },
+  dualColumnCard: { gap: 20 },
+  dualColumnItem: { gap: 8 },
   dualColumnTitle: {
     color: colors.gold,
     fontSize: 16,
     fontWeight: '700',
     fontFamily: fontStacks.serif,
   },
-  chipGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
+  chipGrid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 3 },
   choiceChip: {
-    ...glass,
     flexDirection: 'row',
-    gap: 6,
     alignItems: 'center',
+    gap: 9,
     maxWidth: '100%',
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 12,
+    minHeight: 46,
+    paddingHorizontal: 6,
     paddingVertical: 9,
-    borderRadius: 17,
-    borderWidth: 1,
-    borderColor: colors.line,
-    backgroundColor: '#15393863',
+    borderRadius: 14,
   },
-  choiceChipSelected: {
-    borderColor: colors.gold,
-    backgroundColor: 'rgba(181,126,54,.31)',
+  choiceChipSelected: { backgroundColor: '#ffeeaf14' },
+  check: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.3,
+    borderColor: '#f8ffe7b8',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
+  checked: { backgroundColor: colors.gold, borderColor: colors.gold },
   choiceChipText: {
     flexShrink: 1,
     color: colors.inkSoft,
     fontSize: 14,
     fontFamily: fontStacks.sans,
   },
-  choiceChipTextSelected: {
-    color: colors.ink,
-    fontWeight: '700',
-  },
+  choiceChipTextSelected: { color: colors.gold, fontWeight: '700' },
   buttonRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1927,12 +1843,10 @@ const styles = StyleSheet.create({
     gap: 18,
   },
   reasonCard: {
-    backgroundColor: colors.cardSoft,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 14,
-    padding: 16,
-    gap: 6,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.line,
+    paddingTop: 12,
+    gap: 7,
   },
   reasonTitle: {
     color: colors.ink,
@@ -1947,11 +1861,10 @@ const styles = StyleSheet.create({
     fontFamily: fontStacks.sans,
   },
   warningCard: {
-    backgroundColor: '#2a1b13',
-    borderWidth: 1,
-    borderColor: colors.goldSoft,
-    borderRadius: 14,
-    padding: 14,
+    borderLeftColor: '#ffc084',
+    borderLeftWidth: 3,
+    paddingLeft: 14,
+    paddingVertical: 5,
     gap: 10,
   },
   warningText: {
@@ -1968,19 +1881,18 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   formulaItem: {
-    minWidth: 180,
+    minWidth: 160,
     flexGrow: 1,
-    backgroundColor: colors.cardSoft,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 14,
-    padding: 14,
-    gap: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
+    paddingVertical: 9,
+    gap: 10,
   },
-  formulaItemAdjusted: {
-    borderColor: colors.goldSoft,
-    backgroundColor: '#271c14',
-  },
+  formulaItemAdjusted: { borderBottomColor: colors.gold },
   formulaName: {
     color: colors.ink,
     fontSize: 15,
@@ -1999,14 +1911,7 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
     fontFamily: fontStacks.sans,
   },
-  adjustmentPanel: {
-    gap: 6,
-    padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#5d472d',
-    backgroundColor: '#22170f',
-  },
+  adjustmentPanel: { gap: 7, paddingVertical: 8, borderTopColor: colors.line, borderTopWidth: 1 },
   adjustmentTitle: {
     color: colors.gold,
     fontSize: 14,
@@ -2026,21 +1931,8 @@ const styles = StyleSheet.create({
   literatureCaseList: {
     gap: 16,
   },
-  literatureScrollShell: {
-    gap: 0,
-  },
-  literatureScrollCap: {
-    alignSelf: 'flex-start',
-    minWidth: 104,
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
-    borderWidth: 1,
-    borderBottomWidth: 0,
-    borderColor: '#6a4d2c',
-    backgroundColor: '#2d1f14',
-  },
+  literatureScrollShell: { gap: 11, borderTopWidth: 1, borderTopColor: colors.line },
+  literatureScrollCap: { alignSelf: 'flex-start', paddingTop: 15 },
   literatureScrollCapText: {
     color: colors.gold,
     fontSize: 12,
@@ -2048,28 +1940,8 @@ const styles = StyleSheet.create({
     fontFamily: fontStacks.serif,
     fontWeight: '700',
   },
-  literatureCaseCard: {
-    gap: 14,
-    padding: 16,
-    borderTopRightRadius: 18,
-    borderBottomLeftRadius: 18,
-    borderBottomRightRadius: 18,
-    borderWidth: 1,
-    borderColor: '#6a4d2c',
-    backgroundColor: '#20160f',
-  },
-  literatureScrollFoot: {
-    alignSelf: 'flex-end',
-    width: 72,
-    height: 8,
-    marginTop: -1,
-    borderBottomLeftRadius: 10,
-    borderBottomRightRadius: 10,
-    borderWidth: 1,
-    borderTopWidth: 0,
-    borderColor: '#5c4428',
-    backgroundColor: '#24180f',
-  },
+  literatureCaseCard: { gap: 14 },
+
   literatureCaseHeader: {
     gap: 10,
     paddingBottom: 10,
@@ -2110,16 +1982,7 @@ const styles = StyleSheet.create({
   literatureCaseBullets: {
     gap: 8,
   },
-  footer: {
-    ...glass,
-    padding: 22,
-    gap: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 24,
-    backgroundColor: 'rgba(7,26,25,.43)',
-  },
+  footer: { padding: 16, gap: 12, alignItems: 'center' },
   footerClosing: {
     letterSpacing: 3,
     color: colors.ink,

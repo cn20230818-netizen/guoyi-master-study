@@ -1,6 +1,7 @@
-import { Image, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Frost, glass, murals, serif } from './art';
+import { Frost, glass, MuralImage, serif } from './art';
+import { useGlass } from './Transparency';
 import { paintings } from './scenes';
 import { PaintingTools, useScene } from './Gallery';
 import Atmosphere from './Atmosphere';
@@ -10,8 +11,8 @@ const full = { ...StyleSheet.absoluteFillObject, width: '100%', height: '100%' }
 const rightward = { x: 1, y: 0 };
 
 export function Backdrop() {
-  const { scene } = useScene();
-  if (!scene) return null;
+  const { scene, solid } = useScene();
+  if (!scene || solid) return null;
   const { tone } = paintings[scene];
   return (
     <View
@@ -19,7 +20,7 @@ export function Backdrop() {
       style={[StyleSheet.absoluteFill, { backgroundColor: tone, overflow: 'hidden' }]}
       pointerEvents="none"
     >
-      <Image accessible={false} source={murals[scene]} style={[full, { opacity: 0.64 }]} />
+      <MuralImage accessible={false} id={scene} style={[full, { opacity: 0.68 }]} />
       <LinearGradient colors={['#0415162b', '#0318166b', '#051a1b9e']} style={StyleSheet.absoluteFill} />
       <View style={s.marginCloud}>
         <Cloud filled />
@@ -34,6 +35,7 @@ export function Backdrop() {
 export function MuralHeader({ children, home = false, study = false }) {
   const { width } = useWindowDimensions();
   const { scene, moving } = useScene();
+  const { material, alpha, solid } = useGlass();
   const { tone, focus = 0.67 } = paintings[scene];
   const narrow = width < 720;
   const frame = Math.min(width - (narrow ? 28 : 48), study ? 900 : 1200);
@@ -49,8 +51,21 @@ export function MuralHeader({ children, home = false, study = false }) {
   const inset = narrow ? 21 : Math.min(frame * 0.047, 60);
 
   return (
-    <View style={[s.hero, { minHeight, backgroundColor: tone + '91' }]}>
-      <Frost />
+    <View
+      style={[
+        s.hero,
+        material,
+        {
+          minHeight,
+          backgroundColor:
+            tone +
+            Math.round(alpha * 255)
+              .toString(16)
+              .padStart(2, '0'),
+        },
+      ]}
+    >
+      {!solid && <Frost intensity={Math.round(6 + alpha * 26)} />}
       <View
         key={scene}
         pointerEvents="none"
@@ -58,7 +73,7 @@ export function MuralHeader({ children, home = false, study = false }) {
         {...(Platform.OS === 'web' && moving ? { dataSet: { mural: 'enter' } } : {})}
       >
         <View style={[s.artwork, art, narrow ? s.softBase : s.softEdge]}>
-          <Image accessible={false} source={murals[scene]} style={full} />
+          <MuralImage accessible={false} id={scene} style={full} />
           <Atmosphere moving={moving} scene={scene} />
           <LinearGradient
             start={{ x: 0, y: 0 }}
@@ -70,7 +85,7 @@ export function MuralHeader({ children, home = false, study = false }) {
         </View>
         {narrow && (
           <LinearGradient
-            colors={[tone + '00', tone + 'bc', tone + '80', tone + '40']}
+            colors={[tone + '00', tone + 'a0', tone + '60', tone + '18']}
             locations={[0, 0.32, 0.66, 1]}
             style={[StyleSheet.absoluteFill, { top: depth * 0.53 }]}
           />
@@ -80,8 +95,8 @@ export function MuralHeader({ children, home = false, study = false }) {
           end={narrow ? { x: 0, y: 1 } : rightward}
           colors={
             narrow
-              ? ['#04171500', '#05161600', '#03151680', '#06171867']
-              : ['#04161985', '#06181768', '#05161900']
+              ? ['#04171500', '#05161600', '#03151661', '#06171831']
+              : ['#04161963', '#06181749', '#05161900']
           }
           locations={narrow ? [0, 0.3, 0.6, 1] : [0, 0.28, 0.55]}
           style={StyleSheet.absoluteFill}
@@ -143,9 +158,7 @@ const s = StyleSheet.create({
   hero: {
     ...glass,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#ffe8b77a',
-    borderRadius: 28,
+    borderRadius: 32,
     justifyContent: 'center',
   },
   artwork: { position: 'absolute', top: 0, overflow: 'hidden' },

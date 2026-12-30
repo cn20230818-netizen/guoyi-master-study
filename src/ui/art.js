@@ -1,5 +1,7 @@
-import { Platform, StyleSheet } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Image, Platform, StyleSheet } from 'react-native';
 import { BlurView } from 'expo-blur';
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import Svg, { Path } from 'react-native-svg';
 
 function localArt(asset) {
@@ -32,27 +34,80 @@ export const murals = {
   goose: localArt(require('../../assets/goose.jpg')),
 };
 
+const previews = Platform.OS === 'web' && typeof window !== 'undefined' ? window.__MURAL_PREVIEWS__ : null;
+
+export function MuralImage({ id, size = 'full', ...props }) {
+  const entry = previews?.[id];
+  if (!entry) return <Image source={murals[id]} {...props} />;
+  const thumb = { uri: entry.thumb };
+  if (size === 'thumb') return <Image source={thumb} {...props} />;
+  return (
+    <ProgressiveImage
+      key={id + size}
+      thumb={thumb}
+      card={localArt({ uri: entry.uri })}
+      original={murals[id]}
+      full={size === 'full'}
+      {...props}
+    />
+  );
+}
+
+function ProgressiveImage({ thumb, card, original, full, ...props }) {
+  const [stage, setStage] = useState('card');
+  const sharpen = useCallback(() => setStage('original'), []);
+  const skipCard = useCallback(() => setStage('fallback'), []);
+  // A new Image starts with the previous layer visible, including on failed requests.
+  if (stage === 'card') {
+    return (
+      <Image
+        key="card"
+        source={card}
+        defaultSource={thumb}
+        onLoad={full ? sharpen : undefined}
+        onError={skipCard}
+        {...props}
+      />
+    );
+  }
+  return (
+    <Image key="full" source={original} defaultSource={stage === 'original' ? card : thumb} {...props} />
+  );
+}
+
 export const serif = Platform.select({
   web: '"Songti SC", "STSong", "Noto Serif SC", SimSun, serif',
   ios: 'Songti SC',
   default: 'serif',
 });
 
-// A single refraction pass keeps the detail in the mural visible through the glass.
+// A light tint and a shallow blur let the painted detail show through reading surfaces.
+// Curved controls add a directional rim in murals.css or the system material on iOS.
+export const liquid = Platform.OS === 'web' ? { dataSet: { liquid: 'clear' } } : {};
 export const glass = Platform.select({
   web: {
-    backdropFilter: 'saturate(140%) blur(8px)',
-    WebkitBackdropFilter: 'saturate(140%) blur(8px)',
     boxShadow:
-      'inset 0 1px 0 rgba(255,255,226,.18), inset 0 -1px 0 rgba(202,248,226,.07), 0 10px 34px rgba(0,10,12,.13)',
+      'inset 0 1px 0 rgba(255,255,239,.33), inset 0 -1px 0 rgba(209,251,232,.12), 0 8px 26px rgba(0,10,12,.10)',
     backgroundImage:
-      'linear-gradient(121deg,rgba(246,255,249,.13),rgba(206,244,239,.019) 32%,rgba(255,255,255,0) 62%,rgba(255,232,193,.05))',
+      'linear-gradient(129deg,rgba(249,255,253,.11),rgba(217,242,234,.015) 24%,transparent 68%,rgba(255,227,178,.055))',
   },
   default: {},
 });
 
-export function Frost({ intensity = 27 }) {
+const hasGlass = Platform.OS === 'ios' && isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
+
+export function Frost({ intensity = 15, radius }) {
   if (Platform.OS !== 'ios') return null;
+  if (radius && hasGlass) {
+    return (
+      <GlassView
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { borderRadius: radius }]}
+        colorScheme="dark"
+        glassEffectStyle="clear"
+      />
+    );
+  }
   return (
     <BlurView
       pointerEvents="none"
@@ -64,6 +119,10 @@ export function Frost({ intensity = 27 }) {
 }
 
 const paths = {
+  light:
+    'M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5M12 6.7a5.3 5.3 0 1 1 0 10.6 5.3 5.3 0 0 1 0-10.6Z',
+  bookmark: 'M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16l-6-4.5Z',
+  copy: 'M8.5 10.5a2 2 0 0 1 2-2H19a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2h-8.5a2 2 0 0 1-2-2ZM15 5.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h.5',
   pause: 'M8 5v14M16 5v14',
   play: 'M6 4v16l13-8Z',
   expand: 'M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5',
@@ -85,14 +144,14 @@ const paths = {
   up: 'M5 14l7-7 7 7',
 };
 
-export function Icon({ name, color = '#f2d29c', size = 21 }) {
+export function Icon({ name, color = '#f2d29c', size = 21, filled = false }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" accessible={false}>
       <Path
         d={paths[name]}
         stroke={color}
         strokeWidth={1.65}
-        fill="none"
+        fill={filled ? color : 'none'}
         strokeLinecap="round"
         strokeLinejoin="round"
       />

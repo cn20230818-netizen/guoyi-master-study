@@ -1,0 +1,166 @@
+.cloudscape,
+.cloudscape canvas,
+.cloudscape .light {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  pointer-events: none;
+  overflow: hidden;
+}
+.cloudscape .wind {
+  position: absolute;
+  height: 29%;
+  opacity: 0.64;
+}
+.cloudscape .near {
+  bottom: 1%;
+  right: -3%;
+  width: 28%;
+  animation: cloud-near 15s ease-in-out infinite alternate;
+}
+.cloudscape .far {
+  top: 4%;
+  left: 14%;
+  width: 16%;
+  opacity: 0.42;
+  animation: cloud-far 19s ease-in-out infinite alternate;
+}
+.cloudscape .light {
+  background: radial-gradient(ellipse 24% 62% at 68% 45%, #ffd3813d, transparent);
+  mix-blend-mode: screen;
+  animation: gilding 7s ease-in-out infinite alternate;
+}
+@keyframes cloud-near {
+  from {
+    transform: translate3d(8%, 2%, 0);
+  }
+  to {
+    transform: translate3d(-24%, -9%, 0);
+  }
+}
+@keyframes cloud-far {
+  from {
+    transform: translate3d(-8%, 4%, 0);
+  }
+  to {
+    transform: translate3d(25%, 12%, 0);
+  }
+}
+@keyframes gilding {
+  from {
+    opacity: 0.18;
+    transform: translate3d(-9%, 0, 0);
+  }
+  to {
+    opacity: 0.78;
+    transform: translate3d(6%, 1%, 0);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+[data-mural='enter'] {
+  animation: reveal 0.55s ease-out both;
+}
+[role='button'],
+[role='link'],
+[role='tab'],
+[role='radio'],
+[role='checkbox'] {
+  transition:
+    transform 0.2s ease,
+    background-color 0.22s ease,
+    border-color 0.22s ease,
+    box-shadow 0.22s ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  scroll-margin-block: 18px 110px;
+}
+[role]:focus-visible,
+input:focus-visible {
+  outline: 2px solid #ffe4a8;
+  outline-offset: -4px;
+}
+@media (hover: hover) and (pointer: fine) {
+  [role='button']:not([aria-disabled='true']):hover,
+  [role='radio']:hover,
+  [role='checkbox']:hover {
+    transform: translateY(-2px);
+    border-color: #ffe2a6ad;
+  }
+  [role='link']:hover {
+    border-color: #ffe2a699;
+  }
+}
+[role='button']:not([aria-disabled='true']):active,
+[role='tab']:active,
+[role='radio']:active,
+[role='checkbox']:active {
+  transform: scale(0.975);
+}
+@media (prefers-reduced-motion: reduce) {
+  [role],
+  [data-mural],
+  .cloudscape * {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-testid='scene-backdrop'] {
+    opacity: 0.09 !important;
+  }
+}
+
+.painting-view {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  overflow: hidden;
+  user-select: none;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #fad69580 transparent;
+}
+.painting-view > div {
+  margin: auto;
+}
+.painting-view[data-zoom='true'] {
+  overflow: auto;
+  cursor: grab;
+}
+.painting-view[data-zoom='true']:active {
+  cursor: grabbing;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :is([role='button'], [role='link'], [role='radio'], [role='checkbox'], [role='tab'])::after {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity 280ms ease-out;
+    background: radial-gradient(
+      ellipse 145px 90px at var(--glint-x, 50%) var(--glint-y, 20%),
+      #fff2c529,
+      transparent
+    );
+  }
+  :is([role='button'], [role='link'], [role='radio'], [role='checkbox'], [role='tab']):hover:not(
+      [aria-disabled='true']
+    )::after {
+    opacity: 1;
+  }
+}

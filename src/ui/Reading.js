@@ -78,6 +78,7 @@ export function StorageNotice() {
 export function ReferenceActions({ item, inlineNotice = true }) {
   const { bookmarks, ready, changed, toggle } = useReading();
   const saved = bookmarks.includes(item.url);
+  const bookmarkCaption = saved ? '已收藏' : '收藏';
   const [status, setStatus] = useState('');
   const citation = formatReference(item);
 
@@ -108,7 +109,7 @@ export function ReferenceActions({ item, inlineNotice = true }) {
       <View style={s.actions}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={(saved ? '取消收藏' : '收藏') + ' · ' + item.title}
+          accessibilityLabel={bookmarkCaption + ' · ' + item.title + (saved ? '，再次按下可取消收藏' : '')}
           accessibilityState={{ selected: saved, disabled: !ready }}
           aria-pressed={saved}
           disabled={!ready}
@@ -116,7 +117,7 @@ export function ReferenceActions({ item, inlineNotice = true }) {
           style={s.action}
         >
           <Icon name="bookmark" size={18} filled={saved} color={saved ? '#ffda92' : '#ffebc6'} />
-          <Text style={[s.label, saved && s.accent]}>{saved ? '已收藏' : '收藏'}</Text>
+          <Text style={[s.label, saved && s.accent]}>{bookmarkCaption}</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"

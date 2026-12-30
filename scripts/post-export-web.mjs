@@ -2,6 +2,7 @@ import { copyFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { exportPreviews, pagePreviews } from './mural-previews.mjs';
+import { appHead, exportInstall } from './mobile-install.mjs';
 import { sceneFor } from '../src/ui/scenes.js';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -112,11 +113,21 @@ function withSpaFallback(html, page) {
 }
 
 function buildRouteHtml(indexHtml, page) {
-  const withMeta = injectMeta(indexHtml, page);
+  const head = process.env.READER_BUILD ? '' : appHead.replaceAll('href="./', 'href="' + page.prefix);
+  const withMeta = injectMeta(indexHtml, page).replace('</head>', head + '</head>');
   const withRoute = withSpaFallback(withMeta, page);
+  // React replaces the initial reader content on startup. Keep help visible on older WebViews.
+  const shell = process.env.READER_BUILD
+    ? withRoute.replace('<div id="root"></div>', `<div id="root">
+        <div style="background:#0b2523;color:#ffebbd;padding:10vh 8vw;min-height:100vh;line-height:1.7">
+          <h1>脑病学脉研习</h1><p>正在打开研习馆…</p>
+          <p>若长时间停在这里，请更新 Android 系统 WebView 或 Chrome，再重新打开。</p>
+          <a style="color:white" href="${siteUrl}/">联网打开研习馆</a>
+        </div></div>`)
+    : withRoute;
   // Metro's deferred script can download while the browser receives the thumbnails.
   const data = pagePreviews(previews, sceneFor(page.routePath));
-  return relativizeAssets(withRoute, page.prefix).replace(
+  return relativizeAssets(shell, page.prefix).replace(
     '</body>',
     '<script>window.__MURAL_PREVIEWS__=' + JSON.stringify(data) + ';</script></body>',
   );
@@ -174,6 +185,7 @@ const sitemapEntries = [
   ),
   `<url><loc>${siteUrl}/privacy-policy.html</loc></url>`,
   `<url><loc>${siteUrl}/support.html</loc></url>`,
+  `<url><loc>${siteUrl}/download.html</loc></url>`,
 ].join('\n  ');
 
 const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  ${sitemapEntries}\n</urlset>\n`;
@@ -185,5 +197,7 @@ await writeFile(resolve(dist, '.nojekyll'), '');
 await writeFile(resolve(dist, 'CNAME'), `${customDomain}\n`);
 await writeFile(resolve(dist, 'sitemap.xml'), sitemapXml);
 await writeFile(resolve(dist, 'robots.txt'), robotsTxt);
+
+if (!process.env.READER_BUILD) await exportInstall(root, artwork, previews);
 
 console.log('Prepared dist/ for GitHub Pages deployment.');
